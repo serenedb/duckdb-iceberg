@@ -241,8 +241,7 @@ protected:
 //! can be used in any window operator.
 unique_ptr<Expression> BindRowNumber(ClientContext &context) {
 	auto select = make_uniq<SelectNode>();
-	Parser parser(context);
-	auto expressions = parser.ParseExpressionList("system.main.row_number() OVER ()");
+	auto expressions = Parser::GetBuiltinParser().ParseExpressionList("system.main.row_number() OVER ()");
 	D_ASSERT(expressions.size() == 1);
 	select->select_list.push_back(std::move(expressions[0]));
 	select->from_table = make_uniq<EmptyTableRef>();
