@@ -90,7 +90,7 @@ static IcebergManifestEntryStatusType ReadEntryStatus(const Int32Entries::ValueE
 }
 
 void ManifestReader::ReadPaths(vector<IcebergManifestListEntry> &manifest_files, const IcebergTableMetadata &metadata,
-                               ClientContext &context, const IcebergFileSecret &file_secret,
+                               ClientContext &context, const IcebergFileSecret &file_secret, CachingMode caching_mode,
                                const std::function<void(const string &)> &visit_path) {
 	const IcebergSnapshotScanInfo snapshot_info {nullptr, metadata.GetCurrentSchemaId()};
 	const IcebergOptions options;
@@ -98,6 +98,7 @@ void ManifestReader::ReadPaths(vector<IcebergManifestListEntry> &manifest_files,
 	    context, metadata, snapshot_info, manifest_files, options, FileSystem::GetFileSystem(context),
 	    metadata.GetLocation(), nullptr, vector<idx_t> {}, true);
 	scan_info->file_secret = file_secret;
+	scan_info->caching_mode = caching_mode;
 	AvroScan scan("placeholder", context, std::move(scan_info));
 	ManifestReader reader(scan);
 	while (true) {

@@ -1,6 +1,7 @@
 #include "planning/metadata_io/avro/iceberg_avro_multi_file_reader.hpp"
 
 #include "duckdb/catalog/catalog_entry/table_function_catalog_entry.hpp"
+#include "duckdb/common/enum_util.hpp"
 #include "duckdb/common/exception.hpp"
 #include "duckdb/planner/expression/bound_constant_expression.hpp"
 #include "duckdb/planner/expression/bound_cast_expression.hpp"
@@ -459,7 +460,7 @@ bool IcebergAvroMultiFileReader::Bind(MultiFileOptions &options, MultiFileList &
 // Manifests, and does not happen in any other reads
 static void FixSamePhysicalTypeCasts(BoundCastInfo &cast_info, const LogicalType &source_type,
                                      const LogicalType &target_type) {
-	if (source_type.id() == LogicalTypeId::DATE && target_type.id() == LogicalTypeId::INTEGER) {
+	if (cast_info.IsNullCast() && source_type.InternalType() == target_type.InternalType()) {
 		cast_info.SetFunction(DefaultCasts::ReinterpretCast);
 		return;
 	}
@@ -626,6 +627,12 @@ shared_ptr<MultiFileList> IcebergAvroMultiFileReader::CreateFileList(ClientConte
 			file_info.extended_info->options["partition_spec_id"] = Value::INTEGER(file.partition_spec_id);
 			file_info.extended_info->options["sequence_number"] = Value::BIGINT(file.sequence_number);
 			file_info.extended_info->options["manifest_file_path"] = Value(file.manifest_path);
+		}
+	}
+	if (scan_info->caching_mode) {
+		const Value caching_mode(EnumUtil::ToString(*scan_info->caching_mode));
+		for (auto &file_info : open_files) {
+			file_info.extended_info->options["caching_mode"] = caching_mode;
 		}
 	}
 

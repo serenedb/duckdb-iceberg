@@ -34,6 +34,7 @@ public:
 	AvroScanInfoType type;
 	const IcebergTableMetadata &metadata;
 	IcebergFileSecret file_secret;
+	optional<CachingMode> caching_mode;
 	const IcebergSnapshotScanInfo &snapshot_info;
 
 public:

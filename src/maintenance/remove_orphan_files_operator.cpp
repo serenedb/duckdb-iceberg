@@ -144,12 +144,12 @@ private:
 			const auto &snapshot = *metadata.GetSnapshotById(entry.snapshot_id);
 			vector<IcebergManifestListEntry> manifest_files;
 			IcebergManifestList::LoadManifestFiles({snapshot, metadata.GetCurrentSchemaId()}, metadata, context,
-			                                       manifest_files, file_secret);
+			                                       manifest_files, file_secret, CachingMode::NO_CACHING);
 			auto end = std::remove_if(manifest_files.begin(), manifest_files.end(), already_collected);
 			manifest_files.erase(end, manifest_files.end());
 			if (!manifest_files.empty()) {
 				manifest_file::ManifestReader::ReadPaths(
-				    manifest_files, metadata, context, file_secret,
+				    manifest_files, metadata, context, file_secret, CachingMode::NO_CACHING,
 				    [&](const string &path) { AddReference(path, "data or delete file"); });
 			}
 		}

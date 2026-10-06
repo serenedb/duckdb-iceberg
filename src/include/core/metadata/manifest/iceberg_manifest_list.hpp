@@ -11,6 +11,7 @@
 #include "duckdb/function/copy_function.hpp"
 #include "duckdb/execution/execution_context.hpp"
 #include "duckdb/parallel/thread_context.hpp"
+#include "duckdb/storage/caching_mode.hpp"
 
 #include "core/metadata/manifest/iceberg_manifest.hpp"
 
@@ -273,7 +274,7 @@ public:
 	static Value FieldSummaryFieldIds();
 	static void LoadManifestFiles(const IcebergSnapshotScanInfo &snapshot_info, const IcebergTableMetadata &metadata,
 	                              ClientContext &context, vector<IcebergManifestListEntry> &result,
-	                              IcebergFileSecret file_secret = {});
+	                              IcebergFileSecret file_secret = {}, optional<CachingMode> caching_mode = nullopt);
 	static unique_ptr<IcebergManifestList> Load(const string &iceberg_path, const IcebergTableMetadata &metadata,
 	                                            const IcebergSnapshotScanInfo &snapshot_info, ClientContext &context,
 	                                            const IcebergOptions &options, IcebergFileSecret file_secret = {});

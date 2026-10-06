@@ -5,6 +5,7 @@
 #include "catalog/rest/iceberg_catalog.hpp"
 
 #include "duckdb.hpp"
+#include "duckdb/common/enum_util.hpp"
 #include "duckdb/common/exception.hpp"
 #include "duckdb/common/gzip_file_system.hpp"
 #include "duckdb/common/open_file_info.hpp"
@@ -141,6 +142,9 @@ string IcebergUtils::FileToString(const OpenFileInfo &file, FileSystem &fs, Cach
 	if (open_options.find("file_size") == open_options.end() &&
 	    open_options.find("force_full_download") == open_options.end()) {
 		open_options["force_full_download"] = Value::BOOLEAN(true);
+	}
+	if (caching_mode == CachingMode::NO_CACHING) {
+		open_options["caching_mode"] = Value(EnumUtil::ToString(caching_mode));
 	}
 	FileOpenFlags flags(FileFlags::FILE_FLAGS_READ);
 	flags.SetCachingMode(caching_mode);
@@ -383,14 +387,13 @@ string IcebergUtils::GetFullPath(const string &iceberg_path, const string &relat
 		return fs.JoinPath(iceberg_path, relative_file_path.substr(found + 1));
 	}
 
-	if (StringUtil::StartsWith(lpath, "data")) {
-		found = 0;
-	} else {
-		found = lpath.rfind("/data/") + 1;
+	found = lpath.rfind("/data/");
+	if (found != string::npos) {
+		return fs.JoinPath(iceberg_path, relative_file_path.substr(found + 1));
 	}
 
-	if (found != string::npos) {
-		return fs.JoinPath(iceberg_path, relative_file_path.substr(found));
+	if (StringUtil::StartsWith(lpath, "data/") || StringUtil::StartsWith(lpath, "metadata/")) {
+		return fs.JoinPath(iceberg_path, relative_file_path);
 	}
 
 	throw InvalidConfigurationException("Could not create full path from Iceberg Path (%s) and the relative path (%s)",
