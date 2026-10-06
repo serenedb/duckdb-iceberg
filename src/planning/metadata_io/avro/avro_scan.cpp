@@ -113,7 +113,8 @@ void AvroScan::FindCachedManifests() {
 				info.SetManifestMetadata(index, std::move(metadata));
 				manifest.parsed_manifest = std::move(cached);
 				if (info.read_state) {
-					info.read_state->PushBatch({index, 0, manifest.GetManifestEntries().size()});
+					auto &entries = manifest.GetManifestEntries();
+					info.read_state->PushBatch({index, 0, entries.size(), entries.data()});
 				}
 				cache_hits++;
 				continue;
