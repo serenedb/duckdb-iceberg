@@ -113,7 +113,8 @@ void AvroScan::FindCachedManifests() {
 				info.SetManifestMetadata(index, std::move(metadata));
 				manifest.parsed_manifest = std::move(cached);
 				if (info.read_state) {
-					info.read_state->PushBatch({index, 0, manifest.GetManifestEntries().size()});
+					auto &entries = manifest.GetManifestEntries();
+					info.read_state->PushBatch({index, 0, entries.size(), entries.data()});
 				}
 				cache_hits++;
 				continue;
@@ -179,9 +180,10 @@ unique_ptr<AvroScan> AvroScan::ScanManifest(const IcebergSnapshotScanInfo &snaps
 unique_ptr<AvroScan> AvroScan::ScanManifestList(const IcebergSnapshotScanInfo &snapshot_info,
                                                 const IcebergTableMetadata &metadata, ClientContext &context,
                                                 const string &path, vector<IcebergManifestListEntry> &result,
-                                                IcebergFileSecret file_secret) {
+                                                IcebergFileSecret file_secret, optional<CachingMode> caching_mode) {
 	auto avro_scan_info = make_shared_ptr<IcebergManifestListScanInfo>(metadata, snapshot_info, result);
 	avro_scan_info->file_secret = std::move(file_secret);
+	avro_scan_info->caching_mode = caching_mode;
 	return make_uniq<AvroScan>(path, context, std::move(avro_scan_info));
 }
 

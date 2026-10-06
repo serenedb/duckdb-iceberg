@@ -31,7 +31,8 @@ public:
 	static unique_ptr<AvroScan> ScanManifestList(const IcebergSnapshotScanInfo &snapshot_info,
 	                                             const IcebergTableMetadata &metadata, ClientContext &context,
 	                                             const string &path, vector<IcebergManifestListEntry> &result,
-	                                             IcebergFileSecret file_secret = {});
+	                                             IcebergFileSecret file_secret = {},
+	                                             optional<CachingMode> caching_mode = nullopt);
 	static unique_ptr<AvroScan> ScanManifest(const IcebergSnapshotScanInfo &snapshot_info,
 	                                         vector<IcebergManifestListEntry> &manifest_files,
 	                                         const IcebergOptions &options, FileSystem &fs, const string &iceberg_path,
