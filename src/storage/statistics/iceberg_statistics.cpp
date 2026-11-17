@@ -31,6 +31,8 @@ IcebergColumnStats IcebergColumnStats::ParseColumnStats(const LogicalType &type,
 		} else if (stats_name == "nan_count") {
 			D_ASSERT(!column_stats.nan_count);
 			column_stats.nan_count = StringUtil::ToUnsigned(StringValue::Get(stats_children[1]));
+		} else if (stats_name == "min_is_exact" || stats_name == "max_is_exact") {
+			continue;
 		} else if (stats_name == "variant_type") {
 			//! Should be handled elsewhere
 			continue;
