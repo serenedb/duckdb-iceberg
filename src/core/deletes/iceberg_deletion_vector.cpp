@@ -1,68 +1,18 @@
 #include "core/deletes/iceberg_deletion_vector.hpp"
 
 #include "duckdb/common/allocator.hpp"
-#include "duckdb/common/array.hpp"
 #include "duckdb/common/bswap.hpp"
 #include "duckdb/common/file_system.hpp"
 #include "duckdb/common/string_util.hpp"
 #include "duckdb/common/vector_operations/unary_executor.hpp"
 
+#include <zlib.h>
+
 namespace duckdb {
 
-namespace {
-
-class CRC32 {
-public:
-	CRC32() : crc(0xFFFFFFFF) {
-	}
-
-public:
-	void Update(const data_t *data, idx_t length) {
-		auto &crc_table = GetTable();
-		for (idx_t i = 0; i < length; i++) {
-			crc = crc_table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
-		}
-	}
-
-	void Update(const vector<data_t> &data) {
-		Update(data.data(), data.size());
-	}
-
-	uint32_t GetValue() const {
-		return crc ^ 0xFFFFFFFF;
-	}
-
-	void Reset() {
-		crc = 0xFFFFFFFF;
-	}
-
-private:
-	//! Deletion vectors are read and written by several threads at once, so the table is built by a thread-safe
-	//! static initializer
-	static const array<uint32_t, 256> &GetTable() {
-		static const array<uint32_t, 256> crc_table = [] {
-			array<uint32_t, 256> table;
-			for (uint32_t i = 0; i < 256; i++) {
-				uint32_t c = i;
-				for (int j = 0; j < 8; j++) {
-					if (c & 1) {
-						c = 0xEDB88320 ^ (c >> 1);
-					} else {
-						c = c >> 1;
-					}
-				}
-				table[i] = c;
-			}
-			return table;
-		}();
-		return crc_table;
-	}
-
-private:
-	uint32_t crc;
-};
-
-} // namespace
+static uint32_t Checksum(const_data_ptr_t data, idx_t length) {
+	return static_cast<uint32_t>(crc32_z(0, data, length));
+}
 
 shared_ptr<IcebergDeletionVectorData>
 IcebergDeletionVectorData::FromBlob(const IcebergFileIdentity &file, const_data_ptr_t blob_start, idx_t blob_length) {
@@ -148,9 +98,7 @@ IcebergDeletionVectorData::FromBlob(const IcebergFileIdentity &file, const_data_
 	auto checksummed_data_length = blob_start - checksummed_data_start;
 	auto stored_checksum = BSwap(Load<uint32_t>(blob_start));
 
-	CRC32 crc;
-	crc.Update(checksummed_data_start, checksummed_data_length);
-	uint32_t checksum = crc.GetValue();
+	uint32_t checksum = Checksum(checksummed_data_start, checksummed_data_length);
 	if (checksum != stored_checksum) {
 		throw InvalidInputException(
 		    "Stored checksum (%d) does not match computed checksum (%d), the DeletionVector is corrupted",
@@ -276,9 +224,7 @@ vector<data_t> IcebergDeletionVectorData::ToBlob(const unordered_map<int32_t, ro
 	}
 
 	auto checksummed_data_length = blob_ptr - checksummed_data_start;
-	CRC32 crc;
-	crc.Update(checksummed_data_start, checksummed_data_length);
-	uint32_t checksum = crc.GetValue();
+	uint32_t checksum = Checksum(checksummed_data_start, checksummed_data_length);
 
 	// Write CRC checksum (placeholder - set to 0)
 	Store<uint32_t>(BSwap(checksum), blob_ptr);
