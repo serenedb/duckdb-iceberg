@@ -174,7 +174,7 @@ shared_ptr<IcebergSchemaEntry> IcebergSchemaSet::MakeEntryInternal(IcebergTransa
 	if (namespace_oids.size() >= next_oid_cleanup) {
 		for (auto it = namespace_oids.begin(); it != namespace_oids.end();) {
 			if (it->second.expired()) {
-				it = namespace_oids.erase(it);
+				namespace_oids.erase(it++);
 			} else {
 				++it;
 			}

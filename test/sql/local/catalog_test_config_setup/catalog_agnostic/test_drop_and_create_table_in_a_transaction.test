@@ -97,4 +97,4 @@ select count(*) from my_datalake.default.duid;
 statement error con1
 create or replace schema my_datalake.new_schema;
 ----
-Not implemented Error: CREATE OR REPLACE not supported in DuckDB-Iceberg. Please use separate Drop and Create Statements
+Not implemented Error: CREATE OR REPLACE is not supported in Iceberg catalogs. Please use separate Drop and Create Statements

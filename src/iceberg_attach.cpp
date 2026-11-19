@@ -413,7 +413,7 @@ unique_ptr<Catalog> IcebergAttach::Attach(optional_ptr<StorageExtensionInfo> sto
 	}
 	for (auto &entry : info.options) {
 		if (StringUtil::CIEquals(entry.first, "endpoint")) {
-			DUCKDB_LOG_WARNING(context, "The Iceberg attach option 'endpoint' is deprecated; use 'uri' instead");
+			context.WarnUser("The Iceberg attach option 'endpoint' is deprecated; use 'uri' instead");
 		}
 	}
 	string endpoint_type_string;

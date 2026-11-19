@@ -229,11 +229,11 @@ static CreateSecretInput ReVendVendedCredentials(ClientContext &context, CreateS
 	                 log_table_name, IcebergLogType::Redact(context, input.name.GetIdentifierName()), match_reason,
 	                 IcebergLogType::Redact(context, input.scope));
 	if (!credentials.config && match->scope != input.scope) {
-		DUCKDB_LOG_INFO(context,
-		                "Iceberg table '%s': refresh credential for secret '%s' has scopes [%s]; preserving "
-		                "original secret scopes [%s]",
-		                log_table_name, IcebergLogType::Redact(context, input.name.GetIdentifierName()),
-		                IcebergLogType::Redact(context, match->scope), IcebergLogType::Redact(context, input.scope));
+		DUCKDB_LOG_DEBUG(context,
+		                 "Iceberg table '%s': refresh credential for secret '%s' has scopes [%s]; preserving "
+		                 "original secret scopes [%s]",
+		                 log_table_name, IcebergLogType::Redact(context, input.name.GetIdentifierName()),
+		                 IcebergLogType::Redact(context, match->scope), IcebergLogType::Redact(context, input.scope));
 	}
 	auto result = std::move(*match);
 	result.name = input.name;
@@ -257,8 +257,8 @@ bool IcebergTableSecretProvider::SupportsStorageType(const string &storage_type)
 
 unique_ptr<BaseSecret> IcebergTableSecretProvider::CreateSecret(ClientContext &context, CreateSecretInput &input) {
 	if (input.options.find("catalog_name") != input.options.end()) {
-		DUCKDB_LOG_INFO(context, "Refreshing Iceberg vended credentials for secret '%s'",
-		                IcebergLogType::Redact(context, input.name.GetIdentifierName()));
+		DUCKDB_LOG_DEBUG(context, "Refreshing Iceberg vended credentials for secret '%s'",
+		                 IcebergLogType::Redact(context, input.name.GetIdentifierName()));
 		auto revended = ReVendVendedCredentials(context, input);
 		return BuildVendedSecret(revended);
 	}

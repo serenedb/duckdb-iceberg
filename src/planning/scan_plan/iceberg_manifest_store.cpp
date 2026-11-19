@@ -10,8 +10,6 @@
 #include "planning/metadata_io/manifest_list/iceberg_manifest_list_reader.hpp"
 #include "planning/metadata_io/avro/iceberg_manifest_cache.hpp"
 
-#include <condition_variable>
-
 namespace duckdb {
 
 struct IcebergManifestScanningState {
@@ -29,7 +27,6 @@ struct IcebergManifestScanningState {
 
 struct IcebergDeleteManifestLoadState {
 	mutex lock;
-	std::condition_variable cv;
 	bool complete = false;
 	ErrorData error;
 	vector<idx_t> manifest_indexes;
@@ -359,7 +356,6 @@ void IcebergManifestStore::ReadDeleteManifests(const vector<idx_t> &manifest_ind
 					lock_guard<mutex> guard(new_load->lock);
 					new_load->tasks_scheduled = true;
 				}
-				new_load->cv.notify_all();
 				DUCKDB_LOG(context.context, IcebergLogType,
 				           "Iceberg metadata phase=delete_manifest_scan_started selected_delete_manifests=%llu "
 				           "total_delete_manifests=%llu filters=%llu",
@@ -409,7 +405,6 @@ void IcebergManifestStore::ReadDeleteManifests(const vector<idx_t> &manifest_ind
 			new_load->error = std::move(load_error);
 			new_load->complete = true;
 		}
-		new_load->cv.notify_all();
 	}
 
 	for (auto &load : required_loads) {
@@ -417,7 +412,10 @@ void IcebergManifestStore::ReadDeleteManifests(const vector<idx_t> &manifest_ind
 		// The async threads can all be opening data files that wait for this load, which would leave every read
 		// task to the thread that started it. Run the tasks while waiting. Only that thread drains the
 		// executor, because a finished task wakes a single drainer.
-		load->cv.wait(guard, [&load] { return load->complete || load->tasks_scheduled; });
+		auto complete_or_scheduled = [&load]() {
+			return load->complete || load->tasks_scheduled;
+		};
+		load->lock.Await(absl::Condition(&complete_or_scheduled));
 		if (!load->complete) {
 			auto scan_state = load->scan_state;
 			guard.unlock();
@@ -427,7 +425,10 @@ void IcebergManifestStore::ReadDeleteManifests(const vector<idx_t> &manifest_ind
 				task.reset();
 			}
 			guard.lock();
-			load->cv.wait(guard, [&load] { return load->complete; });
+			auto complete = [&load]() {
+				return load->complete;
+			};
+			load->lock.Await(absl::Condition(&complete));
 		}
 		if (load->error.HasError()) {
 			load->error.Throw();
