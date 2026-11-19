@@ -304,7 +304,7 @@ void IcebergTableSet::ApplyListResult(IcebergListTablesResult tables) {
 		// Tables created in this transaction live on the transaction, not here, so they are safe.
 		for (auto it = entries.begin(); it != entries.end();) {
 			if (listed.find(it->first) == listed.end()) {
-				it = entries.erase(it);
+				entries.erase(it++);
 			} else {
 				++it;
 			}
@@ -661,8 +661,8 @@ optional_ptr<CatalogEntry> IcebergTableSet::ApplyViewLoadResult(ClientContext &c
 			parser.ParseQuery(view_sql);
 		} catch (const ParserException &ex) {
 			const auto parser_error = ErrorData(ex).RawMessage();
-			unsupported_reason = "its SQL dialect cannot be parsed by DuckDB: " + parser_error;
-			DUCKDB_LOG_DEBUG(context, "View '%s' SQL could not be parsed by DuckDB: %s", view_name, parser_error);
+			unsupported_reason = "its SQL cannot be parsed: " + parser_error;
+			DUCKDB_LOG_DEBUG(context, "View '%s' SQL could not be parsed: %s", view_name, parser_error);
 		}
 		if (unsupported_reason.empty()) {
 			if (parser.statements.size() != 1 || parser.statements[0]->type != StatementType::SELECT_STATEMENT) {
