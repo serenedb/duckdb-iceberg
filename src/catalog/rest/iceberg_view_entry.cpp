@@ -24,7 +24,7 @@ void UnsupportedIcebergViewEntry::BindView(ClientContext &context, BindViewActio
 }
 
 unique_ptr<CreateInfo> UnsupportedIcebergViewEntry::GetInfo() const {
-	auto info = make_uniq<CreateViewInfo>(schema, name);
+	auto info = make_uniq<CreateViewInfo>(GetQualifiedName(name));
 	info->sql = sql;
 	info->aliases = aliases;
 	return std::move(info);
@@ -36,7 +36,7 @@ string UnsupportedIcebergViewEntry::ToSQL() const {
 
 unique_ptr<CatalogEntry> UnsupportedIcebergViewEntry::Copy(ClientContext &context) const {
 	auto info = GetInfo();
-	return make_uniq<UnsupportedIcebergViewEntry>(catalog, schema, info->Cast<CreateViewInfo>(), reason);
+	return make_uniq<UnsupportedIcebergViewEntry>(catalog, ParentSchema(context), info->Cast<CreateViewInfo>(), reason);
 }
 
 namespace {
@@ -208,7 +208,7 @@ void IcebergViewEntry::UpdateBinding(const vector<LogicalType> &types, const vec
 
 unique_ptr<CatalogEntry> IcebergViewEntry::Copy(ClientContext &context) const {
 	auto info = GetInfo();
-	return make_uniq<IcebergViewEntry>(catalog, schema, info->Cast<CreateViewInfo>());
+	return make_uniq<IcebergViewEntry>(catalog, ParentSchema(context), info->Cast<CreateViewInfo>());
 }
 
 void IcebergViewEntry::CheckCreate(CreateViewInfo &info) {

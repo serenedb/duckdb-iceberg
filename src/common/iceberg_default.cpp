@@ -190,7 +190,8 @@ static Value EvaluateStructDefault(ClientContext &context, const Expression &def
 	}
 
 	Value default_value;
-	if (!ExpressionExecutor::TryEvaluateScalar(context, default_expr, default_value)) {
+	if (!ExpressionExecutor::TryEvaluateFoldable(context, default_expr, default_value,
+	                                             NumericLimits<idx_t>::Maximum())) {
 		throw BinderException("Cannot resolve partial STRUCT insert with non-constant default value");
 	}
 

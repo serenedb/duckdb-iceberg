@@ -11,7 +11,7 @@ class ClientContext;
 
 struct IcebergLogType : public LogType {
 	static constexpr const char *NAME = "Iceberg";
-	static constexpr LogLevel LEVEL = LogLevel::LOG_INFO;
+	static constexpr LogLevel LEVEL = LogLevel::LOG_DEBUG;
 
 	//! Construct the log type
 	IcebergLogType();
@@ -33,7 +33,7 @@ struct IcebergLogType : public LogType {
 //! A data file an Iceberg write staged in its transaction, one entry per file
 struct IcebergDataFileWrittenLogType : public LogType {
 	static constexpr const char *NAME = "IcebergDataFileWritten";
-	static constexpr LogLevel LEVEL = LogLevel::LOG_INFO;
+	static constexpr LogLevel LEVEL = LogLevel::LOG_DEBUG;
 
 	IcebergDataFileWrittenLogType();
 

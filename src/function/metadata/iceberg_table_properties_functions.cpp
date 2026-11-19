@@ -187,7 +187,7 @@ static void SetIcebergTablePropertiesFunction(ClientContext &context, TableFunct
 		}
 	});
 
-	auto schema = iceberg_table->schema.name;
+	auto schema = iceberg_table->ParentSchemaName();
 	auto table_name = iceberg_table->name;
 	global_state.properties_set = true;
 	// set success output, failure happens during transaction commit.
@@ -222,7 +222,7 @@ static void RemoveIcebergTablePropertiesFunction(ClientContext &context, TableFu
 		property_count = tbl.GetMetadata().table_properties.size();
 	});
 
-	auto schema = iceberg_table->schema.name;
+	auto schema = iceberg_table->ParentSchemaName();
 	auto table_name = iceberg_table->name;
 	global_state.properties_removed = true;
 	// set success output, failure happens during transaction commit.
