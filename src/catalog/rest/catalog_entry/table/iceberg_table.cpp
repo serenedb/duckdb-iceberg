@@ -335,10 +335,10 @@ IcebergTable::GetVendedCredentials(ClientContext &context,
 		    StringUtil::Contains(credential.prefix, "://") ? credential.prefix : credential.prefix + "://";
 		if (use_table_scope) {
 			create_secret_input.scope.push_back(table_location);
-			DUCKDB_LOG_INFO(context,
-			                "Iceberg table '%s': replacing singleton credential prefix '/' with table scope "
-			                "'%s' for legacy R2 compatibility",
-			                log_table_name, IcebergLogType::Redact(context, table_location));
+			DUCKDB_LOG_DEBUG(context,
+			                 "Iceberg table '%s': replacing singleton credential prefix '/' with table scope "
+			                 "'%s' for legacy R2 compatibility",
+			                 log_table_name, IcebergLogType::Redact(context, table_location));
 		} else {
 			create_secret_input.scope.push_back(scope_prefix);
 			if (scope_prefix != credential.prefix) {
@@ -848,10 +848,10 @@ void IcebergTable::LoadCredentials(ClientContext &context, IRCAPITableCredential
 			scope_source = "metadata path heuristic";
 		} else {
 			scope_source = "unscoped fallback";
-			DUCKDB_LOG_INFO(context,
-			                "Iceberg table '%s': creating config secret without a scope because no storage "
-			                "scope could be derived from metadata path '%s'",
-			                log_table_name, IcebergLogType::Redact(context, metadata_path));
+			DUCKDB_LOG_DEBUG(context,
+			                 "Iceberg table '%s': creating config secret without a scope because no storage "
+			                 "scope could be derived from metadata path '%s'",
+			                 log_table_name, IcebergLogType::Redact(context, metadata_path));
 		}
 	}
 	DUCKDB_LOG_DEBUG(context, "Iceberg table '%s': config secret '%s' uses scopes [%s] derived from %s", log_table_name,
@@ -901,8 +901,8 @@ void IcebergTable::LoadCredentials(ClientContext &context, IRCAPITableCredential
 	                       info.options.find("connection_string") != info.options.end();
 	bool has_gcs_creds = info.options.find("bearer_token") != info.options.end();
 	if (!has_s3_creds && !has_azure_creds && !has_gcs_creds) {
-		DUCKDB_LOG_INFO(context, "Failed to create valid secret from Vended Credentials for table '%s'",
-		                log_table_name);
+		DUCKDB_LOG_DEBUG(context, "Failed to create valid secret from Vended Credentials for table '%s'",
+		                 log_table_name);
 	}
 }
 

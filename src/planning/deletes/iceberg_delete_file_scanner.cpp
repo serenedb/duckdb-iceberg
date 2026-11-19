@@ -470,7 +470,6 @@ static void CompleteDeleteFileLoad(IcebergDeleteFileLoadState &load, const Error
 		load.complete = true;
 		load.read_tasks.reset();
 	}
-	load.cv.notify_all();
 }
 
 //! Reads delete files and publishes them. Throws, and publishes nothing, when the read fails.
@@ -628,7 +627,10 @@ IcebergDeletePlan IcebergDeleteExecutionState::ProcessDeletes(const IcebergDelet
 				break;
 			}
 		}
-		load->cv.wait(guard, [&load] { return load->complete; });
+		auto complete = [&load]() {
+			return load->complete;
+		};
+		load->lock.Await(absl::Condition(&complete));
 		if (load->error.HasError()) {
 			load->error.Throw();
 		}

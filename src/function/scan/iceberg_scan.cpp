@@ -274,7 +274,8 @@ BindInfo IcebergBindInfo(TableFunctionGetBindInfoInput &input) {
 	return result;
 }
 
-static void IcebergSetScanOrder(unique_ptr<RowGroupOrderOptions> order_options, cow_ptr<FunctionData> &bind_data) {
+static void IcebergSetScanOrder(ClientContext &context, unique_ptr<RowGroupOrderOptions> order_options,
+                                cow_ptr<FunctionData> &bind_data) {
 	auto &multi_file_data = bind_data.write().Cast<MultiFileBindData>();
 	auto &file_list = multi_file_data.file_list->Cast<IcebergMultiFileList>();
 	file_list.GetScanPlanner().SetScanOrder(std::move(order_options));

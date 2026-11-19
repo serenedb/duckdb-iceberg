@@ -43,7 +43,7 @@ public:
 	void InitializeChunk(DataChunk &chunk) const;
 	bool Finished() const;
 	const vector<column_t> &GetColumnIds() const;
-	const idx_t IcebergVersion() const;
+	idx_t IcebergVersion() const;
 	//! Call only after every reader/task completed successfully. Destruction never publishes.
 	void Complete();
 
