@@ -108,7 +108,8 @@ bool IcebergSchemaEntry::HandleCreateConflict(CatalogTransaction &transaction, C
 		return false;
 	}
 	default:
-		throw NotImplementedException("DuckDB-Iceberg, Unsupported conflict type: %s", EnumUtil::ToString(on_conflict));
+		throw NotImplementedException("Unsupported conflict type in an Iceberg catalog: %s",
+		                              EnumUtil::ToString(on_conflict));
 	}
 	return true;
 }

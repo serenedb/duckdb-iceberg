@@ -109,7 +109,7 @@ static void IcebergMoveColumnFunction(ClientContext &context, TableFunctionInput
 
 	auto iceberg_table = bind_data.iceberg_table;
 	auto &table = *iceberg_table;
-	auto &schema = table.ParentSchema().Cast<IcebergSchemaEntry>();
+	auto &schema = table.ParentSchema(context).Cast<IcebergSchemaEntry>();
 	auto schema_ids =
 	    schema.MoveColumn(context, table, bind_data.column_path, bind_data.move, bind_data.reference_path);
 

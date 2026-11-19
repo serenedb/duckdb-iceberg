@@ -537,9 +537,8 @@ void RemoveFilesBestEffort(ClientContext &context, FileSystem &fs, const vector<
 		           static_cast<uint64_t>(paths.size()), description);
 	} catch (std::exception &ex) {
 		//! A bulk delete reports one error for the whole batch, so some of these files may well have been removed.
-		DUCKDB_LOG(context, IcebergLogType,
-		           "Iceberg Transaction Cleanup, failed to delete one or more of %llu %s(s): %s",
-		           static_cast<uint64_t>(paths.size()), description, ex.what());
+		DUCKDB_LOG_WARNING(context, "Iceberg Transaction Cleanup, failed to delete one or more of %llu %s(s): %s",
+		                   static_cast<uint64_t>(paths.size()), description, ErrorData(ex).Message());
 	}
 }
 
@@ -601,10 +600,10 @@ void IcebergTransaction::CleanupExpiredSnapshotFiles(IcebergTransactionAlterUpda
 			RemoveFilesBestEffort(context, fs, files.statistics_files, "expired statistics file");
 		} catch (std::exception &ex) {
 			//! The catalog already committed. Even an interrupted cleanup must not enter the commit failure path.
-			DUCKDB_LOG(context, IcebergLogType,
-			           "Iceberg Snapshot Expiration, could not determine the files of the expired snapshots of table "
-			           "\"%s\", nothing deleted: %s",
-			           table.name, ex.what());
+			DUCKDB_LOG_WARNING(context,
+			                   "Iceberg Snapshot Expiration, could not determine the files of the expired snapshots of "
+			                   "table \"%s\", nothing deleted: %s",
+			                   table.name, ErrorData(ex).Message());
 		}
 	}
 }
@@ -993,7 +992,7 @@ void IcebergTransaction::DoViewCreates(ClientContext &context) {
 		// summary
 		auto summary_obj = writer.CreateObject();
 		version_obj.Add("summary", summary_obj);
-		summary_obj.AddString("engine-name", "DuckDB");
+		summary_obj.AddString("engine-name", DBConfig::GetConfig(context).options.product_name);
 
 		// default-namespace
 		auto ns_arr = writer.CreateArray();
@@ -1171,8 +1170,8 @@ void IcebergTransaction::DropCreatedTables() {
 			IRCAPI::CommitTableDelete(temp_context, catalog, table.namespace_items, table.name);
 			DUCKDB_LOG(temp_context, IcebergLogType, "Iceberg Transaction Cleanup, dropped table '%s'", table_name);
 		} catch (std::exception &ex) {
-			DUCKDB_LOG(temp_context, IcebergLogType, "Iceberg Transaction Cleanup, failed to drop table '%s': %s",
-			           table_name, ex.what());
+			DUCKDB_LOG_WARNING(temp_context, "Iceberg Transaction Cleanup, failed to drop table '%s': %s", table_name,
+			                   ErrorData(ex).Message());
 		}
 	}
 	created_tables.clear();
