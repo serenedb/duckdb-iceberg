@@ -87,8 +87,7 @@ unique_ptr<IcebergScanPlanProvider> IcebergScanPlanProvider::Create(IcebergScanP
 			auto scan_order_options = scan_order.GetOptions();
 			if (scan_order_options) {
 				if (scan_order_options->row_limit.IsValid()) {
-					request.min_rows_requested = NumericCast<int64_t>(scan_order_options->row_limit.GetIndex() +
-					                                                  scan_order_options->row_group_offset);
+					request.min_rows_requested = NumericCast<int64_t>(scan_order_options->row_limit.GetIndex());
 				}
 				if (scan_order_options->column_idx.HasPrimaryIndex() &&
 				    scan_order_options->column_idx.GetPrimaryIndex() < context.schema.columns.size()) {
@@ -124,9 +123,10 @@ unique_ptr<IcebergScanPlanProvider> IcebergScanPlanProvider::Create(IcebergScanP
 				}
 			} catch (std::exception &ex) {
 				ErrorData error(ex);
-				DUCKDB_LOG_INFO(context.context, "Scan planning failed, Plan resulted in error: %s", error.Message());
+				DUCKDB_LOG_WARNING(context.context, "Scan planning failed, Plan resulted in error: %s",
+				                   error.Message());
 			} catch (...) {
-				DUCKDB_LOG_INFO(context.context, "Scan planning failed, Plan resulted in unknown error");
+				DUCKDB_LOG_WARNING(context.context, "Scan planning failed, Plan resulted in unknown error");
 			}
 		}
 	}

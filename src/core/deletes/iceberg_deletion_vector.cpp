@@ -64,8 +64,8 @@ private:
 
 } // namespace
 
-shared_ptr<IcebergDeletionVectorData> IcebergDeletionVectorData::FromBlob(const IcebergFileIdentity &file,
-                                                                          data_ptr_t blob_start, idx_t blob_length) {
+shared_ptr<IcebergDeletionVectorData>
+IcebergDeletionVectorData::FromBlob(const IcebergFileIdentity &file, const_data_ptr_t blob_start, idx_t blob_length) {
 	//! https://iceberg.apache.org/puffin-spec/#deletion-vector-v1-blob-type
 	//! The blob is a 4-byte length field, the magic bytes, the bitmaps and a 4-byte checksum. It comes from a file,
 	//! so every read is checked against the blob length before it happens.

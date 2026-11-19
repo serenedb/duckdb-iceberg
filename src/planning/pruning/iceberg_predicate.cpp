@@ -10,11 +10,6 @@
 #include "duckdb/planner/expression/bound_function_expression.hpp"
 #include "duckdb/planner/expression/bound_operator_expression.hpp"
 #include "duckdb/planner/filter/table_filter_functions.hpp"
-#include "duckdb/planner/filter/constant_filter.hpp"
-#include "duckdb/planner/filter/conjunction_filter.hpp"
-#include "duckdb/planner/filter/null_filter.hpp"
-#include "duckdb/planner/filter/in_filter.hpp"
-#include "duckdb/planner/filter/optional_filter.hpp"
 #include "duckdb/planner/filter/expression_filter.hpp"
 #include "duckdb/planner/expression_iterator.hpp"
 #include "duckdb/planner/logical_operator_visitor.hpp"
@@ -315,7 +310,7 @@ static bool TryEvaluateVariantScalarBound(ClientContext &context, const Expressi
 	D_ASSERT(comparator.GetChildren().size() == 1);
 
 	Value bound;
-	if (!ExpressionExecutor::TryEvaluateScalar(context, *comparator.GetChildren()[0], bound) || bound.IsNull()) {
+	if (!ExpressionExecutor::TryEvaluateFoldable(context, *comparator.GetChildren()[0], bound) || bound.IsNull()) {
 		return false;
 	}
 	D_ASSERT(bound.type().id() == LogicalTypeId::VARIANT);
@@ -328,7 +323,7 @@ static bool TryEvaluateVariantScalarBound(ClientContext &context, const Expressi
 		// Missing fields and reconstructed containers are not scalar bounds.
 		return false;
 	default:
-		return ExpressionExecutor::TryEvaluateScalar(context, expr, result);
+		return ExpressionExecutor::TryEvaluateFoldable(context, expr, result);
 	}
 }
 
@@ -353,7 +348,7 @@ bool MatchVariantBounds(ClientContext &context, ExpressionType comparison_type, 
 	upper_replacer.VisitExpression(&upper_copy);
 
 	Value right_constant;
-	if (!ExpressionExecutor::TryEvaluateScalar(context, right, right_constant)) {
+	if (!ExpressionExecutor::TryEvaluateFoldable(context, right, right_constant)) {
 		return true;
 	}
 	if (right_constant.IsNull()) {

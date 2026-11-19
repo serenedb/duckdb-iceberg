@@ -244,3 +244,18 @@ statement error
 SELECT iceberg_truncate(w, 14.20::DECIMAL(9,2)) FROM (VALUES (0)) t(w);
 ----
 <REGEX>:.*width must be a positive integer, got 0.*
+
+query I
+SELECT TRY(iceberg_truncate(('x' || '')::INTEGER, 1000));
+----
+NULL
+
+query I
+SELECT TRY(iceberg_truncate(('x' || '')::INTEGER, 1.5::DECIMAL(4, 1)));
+----
+NULL
+
+statement error
+SELECT iceberg_truncate(('x' || '')::INTEGER, 1000);
+----
+<REGEX>:.*Could not convert string 'x' to INT32.*

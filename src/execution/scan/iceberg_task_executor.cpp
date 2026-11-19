@@ -217,8 +217,7 @@ IcebergTaskExecutor::IcebergTaskExecutor(ClientContext &context, shared_ptr<Iceb
 	}
 	info->tasks = std::move(tasks);
 	auto path_list = Value::LIST(LogicalType::VARCHAR, std::move(paths));
-	auto &entry = Catalog::GetEntry<TableFunctionCatalogEntry>(
-	    context, QualifiedName(SYSTEM_CATALOG, DEFAULT_SCHEMA, "parquet_scan"));
+	auto &entry = Catalog::GetBuiltinEntry<TableFunctionCatalogEntry>(context, Identifier("parquet_scan"));
 	function = *entry.functions.GetFunctionByArguments(context, {path_list.type()});
 	function.function_info = info;
 	function.get_multi_file_reader = IcebergTaskReader::CreateInstance;

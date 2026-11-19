@@ -57,7 +57,7 @@ void IcebergScanOrder::Apply(ClientContext &context, const IcebergTableSchema &s
 	applied = true;
 
 	auto &opts = *options;
-	if (opts.column_type != OrderByColumnType::NUMERIC || opts.column_idx.HasChildren()) {
+	if (opts.column_idx.HasChildren()) {
 		return;
 	}
 	if (manifest_entries.size() <= 1) {
@@ -70,6 +70,9 @@ void IcebergScanOrder::Apply(ClientContext &context, const IcebergTableSchema &s
 		return;
 	}
 	auto &order_column = *schema_columns[schema_idx];
+	if (order_column.type.id() == LogicalTypeId::VARCHAR) {
+		return;
+	}
 	auto field_id = order_column.id;
 
 	bool can_prune = opts.row_limit.IsValid();

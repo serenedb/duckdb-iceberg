@@ -192,7 +192,7 @@ void FilterIcebergAuthorizationOptions(unordered_map<string, Value> &options, Ic
 		if (option != names.end() && ((option->second->authorization_type != IcebergAuthorizationType::INVALID &&
 		                               option->second->authorization_type != type) ||
 		                              (it->first == "secret" && type == IcebergAuthorizationType::NONE))) {
-			it = options.erase(it);
+			options.erase(it++);
 		} else {
 			++it;
 		}

@@ -99,16 +99,12 @@ struct IcebergPartitionStatisticsGlobalState : public GlobalTableFunctionState {
 };
 
 static TableFunction GetParquetScanFunction(ClientContext &context) {
-	auto &instance = DatabaseInstance::GetDatabase(context);
-	auto &system_catalog = Catalog::GetSystemCatalog(instance);
-	auto data = CatalogTransaction::GetSystemTransaction(instance);
-	auto &schema = system_catalog.GetSchema(data, Identifier::DefaultSchema());
-	auto catalog_entry = schema.GetEntry(data, CatalogType::TABLE_FUNCTION_ENTRY, "parquet_scan");
-	if (!catalog_entry) {
+	auto parquet_scan =
+	    Catalog::GetBuiltinEntry<TableFunctionCatalogEntry>(DatabaseInstance::GetDatabase(context), "parquet_scan");
+	if (!parquet_scan) {
 		throw InvalidInputException("Function with name \"parquet_scan\" not found!");
 	}
-	auto &parquet_scan = catalog_entry->Cast<TableFunctionCatalogEntry>();
-	auto function = *parquet_scan.functions.GetFunctionByArguments(context, {LogicalType::VARCHAR});
+	auto function = *parquet_scan->functions.GetFunctionByArguments(context, {LogicalType::VARCHAR});
 	function.get_multi_file_reader = IcebergPartitionStatisticsFileReader::CreateInstance;
 	function.statistics = nullptr;
 	function.statistics_extended = nullptr;

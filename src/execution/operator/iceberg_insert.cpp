@@ -64,10 +64,8 @@ static bool WriteSequenceNumber(IcebergInsertVirtualColumns virtual_columns) {
 	       virtual_columns == IcebergInsertVirtualColumns::WRITE_ROW_ID_AND_SEQUENCE_NUMBER;
 }
 
-IcebergInsert::IcebergInsert(PhysicalPlan &physical_plan, LogicalOperator &op, TableCatalogEntry &table,
-                             physical_index_vector_t<idx_t> column_index_map_p)
-    : PhysicalOperator(physical_plan, PhysicalOperatorType::EXTENSION, op.types, 1), table(&table),
-      column_index_map(std::move(column_index_map_p)) {
+IcebergInsert::IcebergInsert(PhysicalPlan &physical_plan, LogicalOperator &op, TableCatalogEntry &table)
+    : PhysicalOperator(physical_plan, PhysicalOperatorType::EXTENSION, op.types, 1), table(&table) {
 }
 
 IcebergInsert::IcebergInsert(PhysicalPlan &physical_plan, LogicalOperator &op)
@@ -121,7 +119,7 @@ IcebergInsertGlobalState::~IcebergInsertGlobalState() { // NOLINT: allow interna
 		try {
 			fs.TryRemoveFile(path);
 		} catch (...) {
-			DUCKDB_LOG_DEBUG(context, "Failed to clean up unstaged output file '%s'", path);
+			DUCKDB_LOG_WARNING(context, "Failed to clean up unstaged output file '%s'", path);
 		}
 	}
 }
@@ -1234,16 +1232,16 @@ static void GenerateProjection(ClientContext &context, PhysicalPlanGenerator &pl
 	plan = proj;
 }
 
-static void GeneratePhysicalOrder(PhysicalPlanGenerator &planner, vector<BoundOrderByNode> &orders,
-                                  optional_ptr<PhysicalOperator> &plan) {
+static void GeneratePhysicalOrder(ClientContext &context, PhysicalPlanGenerator &planner,
+                                  vector<BoundOrderByNode> &orders, optional_ptr<PhysicalOperator> &plan) {
 	D_ASSERT(plan);
 	vector<idx_t> projections;
 	projections.reserve(plan->GetTypes().size());
 	for (idx_t i = 0; i < plan->GetTypes().size(); i++) {
 		projections.push_back(i);
 	}
-	auto &order = planner.Make<PhysicalOrder>(plan->GetTypes(), std::move(orders), std::move(projections),
-	                                          plan->estimated_cardinality);
+	auto &order = planner.Make<PhysicalOrder>(context, plan->GetTypes(), plan->GetTypes(), std::move(orders),
+	                                          std::move(projections), plan->estimated_cardinality);
 	order.children.push_back(*plan);
 	plan = order;
 }
@@ -1312,7 +1310,7 @@ IcebergCopyToFile &IcebergInsert::PlanCopyForInsert(ClientContext &context, Phys
 	// Sort expressions reference the child plan output, so order before the projection changes the layout.
 	// Partitioned writes are sorted per partition by the copy operator itself.
 	if (!copy_input.partition_spec && !copy_options.order_columns.empty() && plan) {
-		GeneratePhysicalOrder(planner, copy_options.order_columns, plan);
+		GeneratePhysicalOrder(context, planner, copy_options.order_columns, plan);
 	}
 
 	// Produce the data file layout: drops columns that are not written (unknown) and computes
@@ -1352,13 +1350,6 @@ PhysicalOperator &IcebergCatalog::PlanInsert(ClientContext &context, PhysicalPla
 		throw BinderException("RETURNING clause not yet supported for insertion into Iceberg table");
 	}
 
-	if (op.on_conflict_info.action_type != OnConflictAction::THROW) {
-		throw BinderException("ON CONFLICT clause not yet supported for insertion into Iceberg table");
-	}
-
-	if (!op.column_index_map.empty()) {
-		plan = planner.ResolveDefaultsProjection(op, *plan);
-	}
 	auto &table_entry = op.table.Cast<IcebergTableSchemaVersion>();
 	table_entry.table_info.VerifyWriteEncryptionSupported();
 	table_entry.PrepareIcebergScanFromEntry(context);
@@ -1376,7 +1367,7 @@ PhysicalOperator &IcebergCatalog::PlanInsert(ClientContext &context, PhysicalPla
 
 	// Create Copy Info
 	IcebergCopyInput copy_input(context, table_metadata, schema);
-	auto &insert = planner.Make<IcebergInsert>(op, updated_table_entry, op.column_index_map);
+	auto &insert = planner.Make<IcebergInsert>(op, updated_table_entry);
 	auto &physical_copy = IcebergInsert::PlanCopyForInsert(context, planner, copy_input, plan);
 	insert.children.push_back(physical_copy);
 
