@@ -95,7 +95,7 @@ void IcebergWrittenFiles::Append(ClientContext &context, const string &table, co
 	auto expected_columns = info->columns.Copy();
 	temp_catalog.CreateTable(context, std::move(info));
 
-	auto &entry = temp_catalog.GetEntry<TableCatalogEntry>(context, name);
+	auto &entry = temp_catalog.GetEntry<TableCatalogEntry>(NoCheck, context, name);
 	// The user can create or alter this table. InternalAppender appends by physical position, so even
 	// two swapped VARCHAR columns would silently corrupt the reported table names and file paths.
 	auto &columns = entry.GetColumns();

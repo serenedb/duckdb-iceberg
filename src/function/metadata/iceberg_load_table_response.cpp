@@ -69,7 +69,9 @@ static unique_ptr<FunctionData> IcebergLoadTableResponseBind(ClientContext &cont
                                                              vector<LogicalType> &return_types,
                                                              vector<Identifier> &names) {
 	auto input_string = input.inputs[0].ToString();
-	auto catalog_entry = IcebergUtils::GetCatalogEntry(context, CatalogType::TABLE_ENTRY, input_string,
+	CatalogEntryRetriever own_retriever(context);
+	auto &retriever = input.binder ? input.binder->EntryRetriever() : own_retriever;
+	auto catalog_entry = IcebergUtils::GetCatalogEntry(retriever, CatalogType::TABLE_ENTRY, input_string,
 	                                                   OnEntryNotFound::THROW_EXCEPTION);
 
 	if (catalog_entry->type != CatalogType::TABLE_ENTRY) {
@@ -239,6 +241,7 @@ TableFunctionSet IcebergFunctions::GetIcebergLoadTableResponseFunction() {
 	auto fun = TableFunction(FunctionSignature().AddPositionalOnly("path", LogicalType::VARCHAR),
 	                         IcebergLoadTableResponseFunction, IcebergLoadTableResponseBind,
 	                         IcebergLoadTableResponseGlobalState::Init);
+	fun.required_capability = RoleCapability::Superuser;
 	function_set.AddFunction(fun);
 
 	return function_set;

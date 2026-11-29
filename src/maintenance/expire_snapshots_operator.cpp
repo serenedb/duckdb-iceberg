@@ -1,5 +1,6 @@
 #include "maintenance/expire_snapshots_operator.hpp"
 
+#include "duckdb/catalog/permissions.hpp"
 #include "duckdb/common/exception.hpp"
 #include "duckdb/common/string_util.hpp"
 #include "duckdb/common/types/timestamp.hpp"
@@ -90,6 +91,7 @@ ExpireSnapshotsPlan ExecuteSnapshotExpiration(ClientContext &context, const Expi
 	unique_lock<mutex> guard(transaction.table_update_lock);
 	//! Planning and staging must use the same transaction-visible table state.
 	auto &visible_table = LoadTransactionVisibleTable(context, input.table_name, catalog, transaction);
+	Check(context, *input.role, *visible_table.GetLatestSchema(), AclMode::Own).Require();
 	if (visible_table.transaction_data) {
 		visible_table.transaction_data->VerifySnapshotExpirationAllowed();
 	}

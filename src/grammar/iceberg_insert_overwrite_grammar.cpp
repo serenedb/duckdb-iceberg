@@ -352,7 +352,8 @@ void BindStaticValues(PlannerExtensionInput &input, IcebergInsertOverwriteNode &
 	//! The table, found as the binder will find it. A missing table is the binder's error to report
 	auto table_name = input.binder.BindTableName(node.qualified_name);
 	EntryLookupInfo table_lookup(CatalogType::TABLE_ENTRY, table_name);
-	auto table_entry = input.binder.EntryRetriever().GetEntry(table_lookup, OnEntryNotFound::RETURN_NULL);
+	auto table_entry =
+	    input.binder.EntryRetriever().GetEntry(AclMode::NoRights, table_lookup, OnEntryNotFound::RETURN_NULL);
 	if (!table_entry || table_entry->type != CatalogType::TABLE_ENTRY) {
 		return;
 	}

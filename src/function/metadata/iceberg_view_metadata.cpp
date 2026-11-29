@@ -65,8 +65,10 @@ static unique_ptr<HTTPResponse> MakeRequest(ClientContext &context, const Iceber
 static unique_ptr<FunctionData> IcebergViewMetadataBind(ClientContext &context, TableFunctionBindInput &input,
                                                         vector<LogicalType> &return_types, vector<Identifier> &names) {
 	auto input_string = input.inputs[0].ToString();
-	auto catalog_entry =
-	    IcebergUtils::GetCatalogEntry(context, CatalogType::VIEW_ENTRY, input_string, OnEntryNotFound::THROW_EXCEPTION);
+	CatalogEntryRetriever own_retriever(context);
+	auto &retriever = input.binder ? input.binder->EntryRetriever() : own_retriever;
+	auto catalog_entry = IcebergUtils::GetCatalogEntry(retriever, CatalogType::VIEW_ENTRY, input_string,
+	                                                   OnEntryNotFound::THROW_EXCEPTION);
 
 	if (catalog_entry->type != CatalogType::VIEW_ENTRY) {
 		throw InvalidInputException("'%s' is not a view", input_string);

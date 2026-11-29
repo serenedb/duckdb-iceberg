@@ -1,5 +1,6 @@
 #include "duckdb/main/client_context.hpp"
 #include "duckdb/common/string_util.hpp"
+#include "duckdb/planner/binder.hpp"
 
 #include "function/iceberg_functions.hpp"
 #include "iceberg_options.hpp"
@@ -53,7 +54,9 @@ static unique_ptr<FunctionData> IcebergRefsBind(ClientContext &context, TableFun
 	IcebergOptions options(input.named_parameters);
 	auto input_string = input.inputs[0].ToString();
 	auto bind_data = make_uniq<IcebergRefsBindData>();
-	bind_data->metadata = std::move(IcebergUtils::ResolveTableMetadata(context, input_string, options).metadata);
+	CatalogEntryRetriever own_retriever(context);
+	auto &retriever = input.binder ? input.binder->EntryRetriever() : own_retriever;
+	bind_data->metadata = std::move(IcebergUtils::ResolveTableMetadata(retriever, input_string, options).metadata);
 
 	names.emplace_back("name");
 	return_types.emplace_back(LogicalType::VARCHAR);
