@@ -1,6 +1,7 @@
 #pragma once
 
 #include "duckdb/common/optional.hpp"
+#include "duckdb/common/optional_ptr.hpp"
 #include "duckdb/common/types/timestamp.hpp"
 #include "duckdb/common/vector.hpp"
 #include "duckdb/parser/qualified_name.hpp"
@@ -8,6 +9,7 @@
 namespace duckdb {
 
 struct IcebergTableMetadata;
+struct RoleAccess;
 
 struct ExpireSnapshotsPlanInput {
 	QualifiedName table_name;
@@ -16,6 +18,7 @@ struct ExpireSnapshotsPlanInput {
 	vector<int64_t> snapshot_ids;
 	//! Delete the files only the expired snapshots reach once the commit succeeded
 	bool clean_expired_files = true;
+	optional_ptr<const RoleAccess> role;
 };
 
 struct ExpireSnapshotsPlan {

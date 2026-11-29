@@ -210,28 +210,31 @@ QualifiedName IcebergUtils::ParseTableName(ClientContext &context, const string 
 	return QualifiedName::FromPath(std::move(path));
 }
 
-optional_ptr<CatalogEntry> IcebergUtils::GetCatalogEntry(ClientContext &context, CatalogType type,
-                                                         const string &input_string, OnEntryNotFound if_not_found) {
+optional_ptr<CatalogEntry> IcebergUtils::GetCatalogEntry(CatalogEntryRetriever &retriever, CatalogType type,
+                                                         const string &input_string, OnEntryNotFound if_not_found,
+                                                         AclMode use) {
 	//! Resolved as a reference in a query is: 'name' and 'schema.name' through the search path, so after
 	//! 'USE catalog.schema' they name entries of that catalog
-	EntryLookupInfo lookup_info(type, ParseTableName(context, input_string));
-	return Catalog::GetEntry(context, lookup_info, if_not_found);
+	EntryLookupInfo lookup_info(type, ParseTableName(retriever.GetContext(), input_string));
+	return retriever.GetEntry(use, lookup_info, if_not_found);
 }
 
-optional_ptr<CatalogEntry> IcebergUtils::GetTableEntry(ClientContext &context, string &input_string) {
-	return GetCatalogEntry(context, CatalogType::TABLE_ENTRY, input_string, OnEntryNotFound::THROW_EXCEPTION);
+optional_ptr<CatalogEntry> IcebergUtils::GetTableEntry(CatalogEntryRetriever &retriever, string &input_string,
+                                                       AclMode use) {
+	return GetCatalogEntry(retriever, CatalogType::TABLE_ENTRY, input_string, OnEntryNotFound::THROW_EXCEPTION, use);
 }
 
-optional_ptr<CatalogEntry> IcebergUtils::TryGetCatalogTable(ClientContext &context, const string &input) {
+optional_ptr<CatalogEntry> IcebergUtils::TryGetCatalogTable(CatalogEntryRetriever &retriever, const string &input) {
+	auto &context = retriever.GetContext();
 	auto components = QualifiedName::ParseComponents(input);
 	if (components.size() == 3) {
 		EntryLookupInfo table_info(
 		    CatalogType::TABLE_ENTRY,
 		    QualifiedName(Identifier(components[0]), Identifier(components[1]), Identifier(components[2])));
-		return Catalog::GetEntry(context, table_info, OnEntryNotFound::RETURN_NULL);
+		return retriever.GetEntry(AclMode::NoRights, table_info, OnEntryNotFound::RETURN_NULL);
 	}
 	if (IsNestedCatalogPath(context, input, components)) {
-		return GetCatalogEntry(context, CatalogType::TABLE_ENTRY, input, OnEntryNotFound::RETURN_NULL);
+		return GetCatalogEntry(retriever, CatalogType::TABLE_ENTRY, input, OnEntryNotFound::RETURN_NULL);
 	}
 	//! A shorter string could also be a table location: anything that looks like a path, or is an existing file or
 	//! directory, stays a location
@@ -249,7 +252,7 @@ optional_ptr<CatalogEntry> IcebergUtils::TryGetCatalogTable(ClientContext &conte
 		return nullptr;
 	}
 	try {
-		return GetCatalogEntry(context, CatalogType::TABLE_ENTRY, input, OnEntryNotFound::RETURN_NULL);
+		return GetCatalogEntry(retriever, CatalogType::TABLE_ENTRY, input, OnEntryNotFound::RETURN_NULL);
 	} catch (CatalogException &) {
 		// e.g. 'a.b' where 'a' is neither a catalog nor a schema
 		return nullptr;
@@ -262,16 +265,20 @@ QualifiedName IcebergUtils::GetQualifiedTableName(CatalogEntry &table_entry) {
 	return table_entry.Cast<StandardEntry>().GetQualifiedName(table_entry.name);
 }
 
-optional_ptr<SchemaCatalogEntry> IcebergUtils::GetSchemaEntry(ClientContext &context, string &input_string) {
+optional_ptr<SchemaCatalogEntry> IcebergUtils::GetSchemaEntry(CatalogEntryRetriever &retriever, string &input_string,
+                                                              AclMode use) {
 	auto qualified_name = QualifiedName::ParseComponents(input_string);
-	auto default_db = DatabaseManager::GetDefaultDatabase(context);
+	auto default_db = DatabaseManager::GetDefaultDatabase(retriever.GetContext());
 
 	switch (qualified_name.size()) {
 	case 1: {
 		// input: schema
 		// we assume the catalog from context
-		auto &catalog = Catalog::GetCatalog(context, Identifier(default_db));
-		return catalog.GetSchema(context, Identifier(qualified_name[0]), OnEntryNotFound::THROW_EXCEPTION);
+		return retriever.GetSchema(
+		    use,
+		    EntryLookupInfo(CatalogType::SCHEMA_ENTRY,
+		                    QualifiedName(Identifier(default_db), Identifier(), Identifier(qualified_name[0]))),
+		    OnEntryNotFound::THROW_EXCEPTION);
 	}
 	default: {
 		// input: catalog.schema (schema may contain dots for nested namespaces)
@@ -280,13 +287,13 @@ optional_ptr<SchemaCatalogEntry> IcebergUtils::GetSchemaEntry(ClientContext &con
 		auto schema_name = StringUtil::Join(schema_parts, ".");
 		auto lookup_info = EntryLookupInfo(CatalogType::SCHEMA_ENTRY,
 		                                   QualifiedName(catalog_name, Identifier(), Identifier(schema_name)));
-		auto retriever = CatalogEntryRetriever(context);
-		return retriever.GetSchema(lookup_info, OnEntryNotFound::THROW_EXCEPTION);
+		return retriever.GetSchema(use, lookup_info, OnEntryNotFound::THROW_EXCEPTION);
 	}
 	}
 }
 
-string IcebergUtils::GetStorageLocation(ClientContext &context, const string &input) {
+string IcebergUtils::GetStorageLocation(CatalogEntryRetriever &retriever, const string &input) {
+	auto &context = retriever.GetContext();
 	auto qualified_name = QualifiedName::ParseComponents(input);
 	string storage_location = input;
 
@@ -295,7 +302,7 @@ string IcebergUtils::GetStorageLocation(ClientContext &context, const string &in
 			break;
 		}
 		//! Fully qualified table reference, let's do a lookup
-		auto catalog_entry = TryGetCatalogTable(context, input);
+		auto catalog_entry = TryGetCatalogTable(retriever, input);
 		if (!catalog_entry) {
 			break;
 		}
@@ -322,10 +329,11 @@ string IcebergUtils::GetStorageLocation(ClientContext &context, const string &in
 	return storage_location;
 }
 
-IcebergResolvedMetadata IcebergUtils::ResolveTableMetadata(ClientContext &context, const string &input,
+IcebergResolvedMetadata IcebergUtils::ResolveTableMetadata(CatalogEntryRetriever &retriever, const string &input,
                                                            const IcebergOptions &options) {
+	auto &context = retriever.GetContext();
 	{
-		auto catalog_entry = TryGetCatalogTable(context, input);
+		auto catalog_entry = TryGetCatalogTable(retriever, input);
 		if (catalog_entry && catalog_entry->type == CatalogType::TABLE_ENTRY) {
 			auto &table = catalog_entry->Cast<TableCatalogEntry>();
 			if (table.catalog.GetCatalogType() != "iceberg") {
@@ -342,7 +350,7 @@ IcebergResolvedMetadata IcebergUtils::ResolveTableMetadata(ClientContext &contex
 		}
 	}
 
-	auto table_location = GetStorageLocation(context, input);
+	auto table_location = GetStorageLocation(retriever, input);
 	auto &fs = FileSystem::GetFileSystem(context);
 	auto metadata_path = IcebergTableMetadata::GetMetaDataPath(context, table_location, fs, options);
 	auto table_metadata = IcebergTableMetadata::Parse(metadata_path, fs, options.metadata_compression_codec);

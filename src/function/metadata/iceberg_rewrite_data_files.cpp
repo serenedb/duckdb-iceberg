@@ -68,10 +68,10 @@ static int64_t ParseWholeNumberNamedParameter(const Value &value, const char *pa
 	return value.DefaultCastAs(LogicalType::BIGINT).GetValue<int64_t>();
 }
 
-static RewriteDataFilesPlanInput ParseRewritePlanInput(ClientContext &context, TableFunctionBindInput &input) {
+static RewriteDataFilesPlanInput ParseRewritePlanInput(TableFunctionBindInput &input) {
 	RewriteDataFilesPlanInput result;
-	result.table_name =
-	    ResolveMaintenanceTableName(context, StringValue::Get(input.inputs[0]), "iceberg_rewrite_data_files");
+	result.table_name = ResolveMaintenanceTableName(input.binder->EntryRetriever(), StringValue::Get(input.inputs[0]),
+	                                                "iceberg_rewrite_data_files", AclMode::Own);
 
 	for (auto &kv : input.named_parameters) {
 		auto opt = StringUtil::Lower(kv.first.GetIdentifierName());
@@ -278,7 +278,7 @@ static unique_ptr<LogicalOperator> RewriteDataFilesBindOperator(ClientContext &c
 	if (!input.binder) {
 		throw InternalException("iceberg_rewrite_data_files: bind_operator called without a binder");
 	}
-	auto plan_input = ParseRewritePlanInput(context, input);
+	auto plan_input = ParseRewritePlanInput(input);
 	input.binder->SetAlwaysRequireRebind();
 	auto plan = PlanRewrite(context, plan_input);
 

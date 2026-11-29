@@ -44,6 +44,7 @@ QualifiedName ParseExpireSnapshotsTableName(ClientContext &context, const Value 
 ExpireSnapshotsPlanInput BindExpireSnapshotsArguments(ClientContext &context, TableFunctionBindInput &input) {
 	ExpireSnapshotsPlanInput result;
 	result.table_name = ParseExpireSnapshotsTableName(context, input.inputs[0]);
+	result.role = &input.binder->CheckAs();
 
 	for (const auto &entry : input.named_parameters) {
 		auto option = StringUtil::Lower(entry.first.GetIdentifierName());
