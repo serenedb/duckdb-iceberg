@@ -193,7 +193,7 @@ static unique_ptr<FunctionData> IcebergScanDeserialize(Deserializer &deserialize
 	}
 
 	EntryLookupInfo current_lookup(CatalogType::TABLE_ENTRY, qualified_name);
-	auto catalog_entry = Catalog::GetEntry(context, current_lookup, OnEntryNotFound::RETURN_NULL);
+	auto catalog_entry = Catalog::GetEntry(NoCheck, context, current_lookup, OnEntryNotFound::RETURN_NULL);
 	if (!catalog_entry || catalog_entry->type != CatalogType::TABLE_ENTRY ||
 	    catalog_entry->ParentCatalog().GetCatalogType() != "iceberg") {
 		ThrowCannotCopyScan(qualified_name, "the table is no longer an Iceberg catalog table");

@@ -1,6 +1,7 @@
 #include "duckdb/common/file_system.hpp"
 #include "duckdb/common/open_file_info.hpp"
 #include "duckdb/main/client_context.hpp"
+#include "duckdb/planner/binder.hpp"
 
 #include <algorithm>
 
@@ -172,7 +173,9 @@ static unique_ptr<FunctionData> IcebergTableStatsBind(ClientContext &context, Ta
 	auto bind_data = make_uniq<IcebergTableStatsBindData>();
 	auto input_string = input.inputs[0].ToString();
 	IcebergOptions options(input.named_parameters);
-	auto resolved = IcebergUtils::ResolveTableMetadata(context, input_string, options);
+	CatalogEntryRetriever own_retriever(context);
+	auto &retriever = input.binder ? input.binder->EntryRetriever() : own_retriever;
+	auto resolved = IcebergUtils::ResolveTableMetadata(retriever, input_string, options);
 	auto &metadata = *resolved.metadata;
 	auto &fs = FileSystem::GetFileSystem(context);
 

@@ -10,6 +10,7 @@
 
 #include "duckdb/common/printer.hpp"
 #include "duckdb/common/file_system.hpp"
+#include "duckdb/catalog/catalog_entry_retriever.hpp"
 #include "duckdb/catalog/catalog_entry/copy_function_catalog_entry.hpp"
 #include "duckdb/storage/external_file_cache/caching_file_system.hpp"
 #include "duckdb/planner/expression.hpp"
@@ -46,22 +47,25 @@ public:
 	//! used for the allow_moved_paths debug option which allows us to test with iceberg tables that
 	//! were moved without their paths updated
 	static string GetFullPath(const string &iceberg_path, const string &relative_file_path, FileSystem &fs);
-	static string GetStorageLocation(ClientContext &context, const string &input);
-	static IcebergResolvedMetadata ResolveTableMetadata(ClientContext &context, const string &input,
+	static string GetStorageLocation(CatalogEntryRetriever &retriever, const string &input);
+	static IcebergResolvedMetadata ResolveTableMetadata(CatalogEntryRetriever &retriever, const string &input,
 	                                                    const IcebergOptions &options);
 	//! Parse a 'table', 'schema.table' or 'catalog.schema.table' string, or a longer path into an attached catalog
 	static QualifiedName ParseTableName(ClientContext &context, const string &input_string);
 	//! Look up a table named by a 'table', 'schema.table' or 'catalog.schema.table' string
-	static optional_ptr<CatalogEntry> GetTableEntry(ClientContext &context, string &input_string);
+	static optional_ptr<CatalogEntry> GetTableEntry(CatalogEntryRetriever &retriever, string &input_string,
+	                                                AclMode use = AclMode::NoRights);
 	//! Look up a catalog entry of 'type' named by a 'name', 'schema.name' or 'catalog.schema.name' string
-	static optional_ptr<CatalogEntry> GetCatalogEntry(ClientContext &context, CatalogType type,
-	                                                  const string &input_string, OnEntryNotFound if_not_found);
+	static optional_ptr<CatalogEntry> GetCatalogEntry(CatalogEntryRetriever &retriever, CatalogType type,
+	                                                  const string &input_string, OnEntryNotFound if_not_found,
+	                                                  AclMode use = AclMode::NoRights);
 	//! For functions that take either a table name or a table location: the catalog table the string names, or
 	//! nullptr when it names a location (or nothing in the catalog)
-	static optional_ptr<CatalogEntry> TryGetCatalogTable(ClientContext &context, const string &input);
+	static optional_ptr<CatalogEntry> TryGetCatalogTable(CatalogEntryRetriever &retriever, const string &input);
 	//! The 'catalog.schema.table' name of a table entry
 	static QualifiedName GetQualifiedTableName(CatalogEntry &table_entry);
-	static optional_ptr<SchemaCatalogEntry> GetSchemaEntry(ClientContext &context, string &input_string);
+	static optional_ptr<SchemaCatalogEntry> GetSchemaEntry(CatalogEntryRetriever &retriever, string &input_string,
+	                                                       AclMode use = AclMode::NoRights);
 	static idx_t CountOccurrences(const string &input, const string &to_find);
 	static CopyFunctionCatalogEntry &GetCopyFunction(ClientContext &context, const Identifier &name);
 	static idx_t ParseByteSizeOptionallyFormatted(const string &input);

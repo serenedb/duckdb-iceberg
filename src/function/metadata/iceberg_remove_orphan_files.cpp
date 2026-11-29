@@ -16,7 +16,7 @@ namespace {
 
 constexpr const char *REMOVE_ORPHAN_FILES_NAME = "iceberg_remove_orphan_files";
 
-RemoveOrphanFilesPlanInput BindRemoveOrphanFilesArguments(ClientContext &context, TableFunctionBindInput &input) {
+RemoveOrphanFilesPlanInput BindRemoveOrphanFilesArguments(TableFunctionBindInput &input) {
 	if (input.inputs[0].IsNull()) {
 		throw InvalidInputException("%s: table identifier cannot be NULL", REMOVE_ORPHAN_FILES_NAME);
 	}
@@ -25,7 +25,9 @@ RemoveOrphanFilesPlanInput BindRemoveOrphanFilesArguments(ClientContext &context
 		throw InvalidInputException("Table name %s has an empty component", identifier);
 	}
 	RemoveOrphanFilesPlanInput result;
-	result.table_name = ResolveMaintenanceTableName(context, identifier, REMOVE_ORPHAN_FILES_NAME);
+	result.table_name = ResolveMaintenanceTableName(input.binder->EntryRetriever(), identifier,
+	                                                REMOVE_ORPHAN_FILES_NAME, AclMode::NoRights);
+	result.role = &input.binder->CheckAs();
 	if (result.table_name.Path().size() > 3 && QualifiedName::ParseComponents(identifier).size() < 3) {
 		// A short name came through the catalog's dotted schema cache. Recheck all interpretations before cleanup.
 		result.table_name = QualifiedName(result.table_name.Catalog(),
@@ -59,10 +61,13 @@ RemoveOrphanFilesPlanInput BindRemoveOrphanFilesArguments(ClientContext &context
 
 unique_ptr<LogicalOperator> RemoveOrphanFilesBindOperator(ClientContext &context, TableFunctionBindInput &input,
                                                           TableIndex bind_index, vector<Identifier> &return_names) {
+	if (!input.binder) {
+		throw InternalException("%s: bind_operator called without a binder", REMOVE_ORPHAN_FILES_NAME);
+	}
 	if (input.ref.with_ordinality == OrdinalityType::WITH_ORDINALITY) {
 		throw NotImplementedException("%s does not support WITH ORDINALITY", REMOVE_ORPHAN_FILES_NAME);
 	}
-	auto plan_input = BindRemoveOrphanFilesArguments(context, input);
+	auto plan_input = BindRemoveOrphanFilesArguments(input);
 	if (!plan_input.dry_run) {
 		input.binder->SetAlwaysRequireRebind();
 		auto &catalog = GetMaintenanceIcebergCatalog(context, plan_input.table_name, REMOVE_ORPHAN_FILES_NAME);
