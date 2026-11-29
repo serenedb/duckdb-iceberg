@@ -1,6 +1,7 @@
 #pragma once
 
 #include "duckdb/common/optional.hpp"
+#include "duckdb/common/optional_ptr.hpp"
 #include "duckdb/common/types/timestamp.hpp"
 #include "duckdb/execution/physical_operator.hpp"
 #include "duckdb/execution/physical_plan_generator.hpp"
@@ -9,11 +10,14 @@
 
 namespace duckdb {
 
+struct RoleAccess;
+
 struct RemoveOrphanFilesPlanInput {
 	QualifiedName table_name;
 	bool dry_run = false;
 	optional<timestamp_t> older_than;
 	string location;
+	optional_ptr<const RoleAccess> role;
 };
 
 struct LogicalRemoveOrphanFiles : public LogicalExtensionOperator {

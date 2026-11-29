@@ -104,7 +104,9 @@ static unique_ptr<FunctionData> IcebergScanPlanBind(ClientContext &context, Tabl
 	// resolves it (version hint, version, options).
 	IcebergTableSchemaVersion *table_entry = nullptr;
 	shared_ptr<IcebergScanInfo> scan_info;
-	auto catalog_entry = IcebergUtils::TryGetCatalogTable(context, input_string);
+	CatalogEntryRetriever own_retriever(context);
+	auto &retriever = input.binder ? input.binder->EntryRetriever() : own_retriever;
+	auto catalog_entry = IcebergUtils::TryGetCatalogTable(retriever, input_string);
 	if (catalog_entry) {
 		if (catalog_entry->type != CatalogType::TABLE_ENTRY) {
 			throw InvalidInputException("'%s' is not a table", input_string);
@@ -131,7 +133,7 @@ static unique_ptr<FunctionData> IcebergScanPlanBind(ClientContext &context, Tabl
 			scan_info->transaction_data = table_entry->table_info.transaction_data.get();
 		}
 	} else {
-		auto resolved = IcebergUtils::ResolveTableMetadata(context, input_string, options);
+		auto resolved = IcebergUtils::ResolveTableMetadata(retriever, input_string, options);
 		auto &metadata = *resolved.metadata;
 		auto snapshot = metadata.GetSnapshot(*options.snapshot_lookup);
 		auto &schema = metadata.GetSchemaFromId(snapshot.schema_id);

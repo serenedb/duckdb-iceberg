@@ -1,4 +1,5 @@
 #include "duckdb/common/string.hpp"
+#include "duckdb/planner/binder.hpp"
 
 #include "function/iceberg_functions.hpp"
 #include "core/metadata/partition/iceberg_partition_struct.hpp"
@@ -94,7 +95,9 @@ static unique_ptr<FunctionData> IcebergFilesBind(ClientContext &context, TableFu
 
 	bind_data->options = IcebergOptions(input.named_parameters);
 	auto input_string = input.inputs[0].ToString();
-	auto resolved_metadata = IcebergUtils::ResolveTableMetadata(context, input_string, bind_data->options);
+	CatalogEntryRetriever own_retriever(context);
+	auto &retriever = input.binder ? input.binder->EntryRetriever() : own_retriever;
+	auto resolved_metadata = IcebergUtils::ResolveTableMetadata(retriever, input_string, bind_data->options);
 	bind_data->table_location = std::move(resolved_metadata.table_location);
 	bind_data->metadata = std::move(resolved_metadata.metadata);
 	bind_data->file_secret = std::move(resolved_metadata.file_secret);

@@ -175,4 +175,8 @@ TableStorageInfo IcebergTableSchemaVersion::GetStorageInfo(ClientContext &contex
 	return result;
 }
 
+std::string_view IcebergTableSchemaVersion::GetStorageLocation() const {
+	return table_info.GetMetadata().GetLocation();
+}
+
 } // namespace duckdb

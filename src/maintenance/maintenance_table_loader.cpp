@@ -15,13 +15,14 @@
 
 namespace duckdb {
 
-QualifiedName ResolveMaintenanceTableName(ClientContext &context, const string &identifier, const char *function_name) {
-	auto name = IcebergUtils::ParseTableName(context, identifier);
-	if (name.Path().size() >= 3) {
+QualifiedName ResolveMaintenanceTableName(CatalogEntryRetriever &retriever, const string &identifier,
+                                          const char *function_name, AclMode use) {
+	auto name = IcebergUtils::ParseTableName(retriever.GetContext(), identifier);
+	if (name.Path().size() >= 3 && use == AclMode::NoRights) {
 		return name;
 	}
 	//! The plan reloads the table by name when it runs, so keep the name it resolved to now
-	auto &entry = Catalog::GetEntry(context, EntryLookupInfo(CatalogType::TABLE_ENTRY, std::move(name)));
+	auto &entry = *retriever.GetEntry(use, EntryLookupInfo(CatalogType::TABLE_ENTRY, std::move(name)));
 	if (!IcebergUtils::IsIcebergCatalog(entry.Cast<InCatalogEntry>().catalog)) {
 		throw InvalidInputException("%s: '%s' is not an Iceberg table", function_name, identifier);
 	}

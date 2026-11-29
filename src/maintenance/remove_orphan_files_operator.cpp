@@ -1,6 +1,7 @@
 #include "maintenance/remove_orphan_files_operator.hpp"
 
 #include "duckdb/catalog/catalog.hpp"
+#include "duckdb/catalog/permissions.hpp"
 #include "duckdb/common/enum_util.hpp"
 #include "duckdb/common/exception.hpp"
 #include "duckdb/common/exception/http_exception.hpp"
@@ -392,8 +393,8 @@ RemoveOrphanFilesResult ExecuteRemoveOrphanFiles(ClientContext &context, const R
 	// Serialize cleanup with other maintenance operators of this statement.
 	lock_guard<mutex> table_update_guard(transaction.table_update_lock);
 	auto dotted_schema = ResolveDottedOrphanSchema(context, catalog, transaction, table_name);
-	auto &schema =
-	    dotted_schema ? *dotted_schema : catalog.GetSchema(context, table_name.Schema()).Cast<IcebergSchemaEntry>();
+	auto &schema = dotted_schema ? *dotted_schema
+	                             : catalog.GetSchema(NoCheck, context, table_name.Schema()).Cast<IcebergSchemaEntry>();
 	const auto &name = table_name.Name().GetIdentifierName();
 	auto state = transaction.GetLatestTableState(IcebergTable::GetTableKey(catalog, schema.namespace_items, name));
 	if (state && !state->IsUnmodifiedCatalogTable()) {
@@ -419,6 +420,8 @@ RemoveOrphanFilesResult ExecuteRemoveOrphanFiles(ClientContext &context, const R
 	};
 	auto response = load_table(state ? &state->GetInfo().GetMetadata() : nullptr);
 	IcebergTable table_info(catalog, schema, name, response);
+	table_info.InitSchemaVersions();
+	Check(context, *input.role, *table_info.GetLatestSchema(), AclMode::Own).Require();
 	const auto &catalog_metadata = table_info.GetMetadata();
 	RequireUniqueSnapshotIds(response->result.metadata, catalog_metadata);
 	if (!GCEnabled(catalog_metadata)) {
