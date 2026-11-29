@@ -8,6 +8,7 @@
 #include "duckdb/main/client_context.hpp"
 #include "duckdb/main/database.hpp"
 #include "duckdb/parser/tableref/table_function_ref.hpp"
+#include "duckdb/planner/binder.hpp"
 
 #include "common/iceberg_utils.hpp"
 #include "core/metadata/iceberg_table_metadata.hpp"
@@ -200,7 +201,9 @@ static unique_ptr<FunctionData> IcebergPartitionStatisticsBind(ClientContext &co
 	auto bind_data = make_uniq<IcebergPartitionStatisticsBindData>();
 	auto input_string = input.inputs[0].ToString();
 	IcebergOptions options(input.named_parameters);
-	auto resolved = IcebergUtils::ResolveTableMetadata(context, input_string, options);
+	CatalogEntryRetriever own_retriever(context);
+	auto &retriever = input.binder ? input.binder->EntryRetriever() : own_retriever;
+	auto resolved = IcebergUtils::ResolveTableMetadata(retriever, input_string, options);
 	bind_data->metadata = resolved.metadata;
 	bind_data->file_secret = resolved.file_secret;
 	auto &metadata = *bind_data->metadata;

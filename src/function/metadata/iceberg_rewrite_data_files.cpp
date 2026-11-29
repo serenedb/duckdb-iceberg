@@ -1,3 +1,4 @@
+#include "duckdb/catalog/catalog_entry/table_catalog_entry.hpp"
 #include "duckdb/common/exception.hpp"
 #include "duckdb/common/file_system.hpp"
 #include "duckdb/common/numeric_utils.hpp"
@@ -68,10 +69,10 @@ static int64_t ParseWholeNumberNamedParameter(const Value &value, const char *pa
 	return value.DefaultCastAs(LogicalType::BIGINT).GetValue<int64_t>();
 }
 
-static RewriteDataFilesPlanInput ParseRewritePlanInput(ClientContext &context, TableFunctionBindInput &input) {
+static RewriteDataFilesPlanInput ParseRewritePlanInput(TableFunctionBindInput &input) {
 	RewriteDataFilesPlanInput result;
-	result.table_name =
-	    ResolveMaintenanceTableName(context, StringValue::Get(input.inputs[0]), "iceberg_rewrite_data_files");
+	result.table_name = ResolveMaintenanceTableName(input.binder->EntryRetriever(), StringValue::Get(input.inputs[0]),
+	                                                "iceberg_rewrite_data_files");
 
 	for (auto &kv : input.named_parameters) {
 		auto opt = StringUtil::Lower(kv.first.GetIdentifierName());
@@ -278,7 +279,8 @@ static unique_ptr<LogicalOperator> RewriteDataFilesBindOperator(ClientContext &c
 	if (!input.binder) {
 		throw InternalException("iceberg_rewrite_data_files: bind_operator called without a binder");
 	}
-	auto plan_input = ParseRewritePlanInput(context, input);
+	auto plan_input = ParseRewritePlanInput(input);
+	input.binder->EntryRetriever().GetEntry<TableCatalogEntry>(AclMode::Own, plan_input.table_name);
 	input.binder->SetAlwaysRequireRebind();
 	auto plan = PlanRewrite(context, plan_input);
 

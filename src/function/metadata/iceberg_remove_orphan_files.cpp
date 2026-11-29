@@ -25,7 +25,9 @@ RemoveOrphanFilesPlanInput BindRemoveOrphanFilesArguments(ClientContext &context
 		throw InvalidInputException("Table name %s has an empty component", identifier);
 	}
 	RemoveOrphanFilesPlanInput result;
-	result.table_name = ResolveMaintenanceTableName(context, identifier, REMOVE_ORPHAN_FILES_NAME);
+	CatalogEntryRetriever own_retriever(context);
+	auto &retriever = input.binder ? input.binder->EntryRetriever() : own_retriever;
+	result.table_name = ResolveMaintenanceTableName(retriever, identifier, REMOVE_ORPHAN_FILES_NAME);
 	if (result.table_name.Path().size() > 3 && QualifiedName::ParseComponents(identifier).size() < 3) {
 		// A short name came through the catalog's dotted schema cache. Recheck all interpretations before cleanup.
 		result.table_name = QualifiedName(result.table_name.Catalog(),

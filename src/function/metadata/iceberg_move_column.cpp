@@ -77,7 +77,9 @@ static unique_ptr<FunctionData> IcebergMoveColumnBind(ClientContext &context, Ta
 	}
 
 	auto table_name = input.inputs[0].ToString();
-	auto table_entry = IcebergUtils::GetTableEntry(context, table_name);
+	CatalogEntryRetriever own_retriever(context);
+	auto &retriever = input.binder ? input.binder->EntryRetriever() : own_retriever;
+	auto table_entry = IcebergUtils::GetTableEntry(retriever, table_name, AclMode::Own);
 	if (!IcebergUtils::IsIcebergCatalog(table_entry->ParentCatalog()) ||
 	    table_entry->type != CatalogType::TABLE_ENTRY) {
 		throw InvalidInputException("Cannot call iceberg_move_column on non-iceberg table");
