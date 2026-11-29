@@ -108,7 +108,7 @@ static unique_ptr<FunctionData> IcebergScanPlanBind(ClientContext &context, Tabl
 	if (qualified_name.size() == 3) {
 		EntryLookupInfo table_lookup(CatalogType::TABLE_ENTRY,
 		                             QualifiedName(qualified_name[0], qualified_name[1], qualified_name[2]));
-		catalog_entry = retriever.GetEntry(table_lookup, OnEntryNotFound::RETURN_NULL);
+		catalog_entry = retriever.GetEntry(AclMode::NoRights, table_lookup, OnEntryNotFound::RETURN_NULL);
 	}
 	if (catalog_entry) {
 		if (catalog_entry->type != CatalogType::TABLE_ENTRY) {

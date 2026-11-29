@@ -139,15 +139,15 @@ optional_ptr<CatalogEntry> IcebergUtils::GetTableEntry(CatalogEntryRetriever &re
 	switch (qualified_name.size()) {
 	case 3: {
 		auto lookup_info = EntryLookupInfo(CatalogType::TABLE_ENTRY,
-		                                   QualifiedName(qualified_name[0], qualified_name[1], qualified_name[2]), use);
-		return retriever.GetEntry(lookup_info, OnEntryNotFound::THROW_EXCEPTION);
+		                                   QualifiedName(qualified_name[0], qualified_name[1], qualified_name[2]));
+		return retriever.GetEntry(use, lookup_info, OnEntryNotFound::THROW_EXCEPTION);
 	}
 	case 2: {
 		// make sure default catalog is iceberg
 		auto lookup_info = EntryLookupInfo(
 		    CatalogType::TABLE_ENTRY,
-		    QualifiedName(Identifier(default_db), Identifier(qualified_name[0]), Identifier(qualified_name[1])), use);
-		return retriever.GetEntry(lookup_info, OnEntryNotFound::THROW_EXCEPTION);
+		    QualifiedName(Identifier(default_db), Identifier(qualified_name[0]), Identifier(qualified_name[1])));
+		return retriever.GetEntry(use, lookup_info, OnEntryNotFound::THROW_EXCEPTION);
 	}
 	case 1: {
 		auto schema = catalog.GetDefaultSchema();
@@ -156,10 +156,9 @@ optional_ptr<CatalogEntry> IcebergUtils::GetTableEntry(CatalogEntryRetriever &re
 			    "Cannot resolve table name %s - catalog %s has no default schema, qualify the name with a schema",
 			    input_string, catalog.GetName());
 		}
-		auto lookup_info =
-		    EntryLookupInfo(CatalogType::TABLE_ENTRY,
-		                    QualifiedName(Identifier(default_db), *schema, Identifier(qualified_name[0])), use);
-		return retriever.GetEntry(lookup_info, OnEntryNotFound::THROW_EXCEPTION);
+		auto lookup_info = EntryLookupInfo(
+		    CatalogType::TABLE_ENTRY, QualifiedName(Identifier(default_db), *schema, Identifier(qualified_name[0])));
+		return retriever.GetEntry(use, lookup_info, OnEntryNotFound::THROW_EXCEPTION);
 	}
 	default:
 		throw InvalidInputException("Too many identifiers in table name %s", input_string);
@@ -176,8 +175,9 @@ optional_ptr<SchemaCatalogEntry> IcebergUtils::GetSchemaEntry(CatalogEntryRetrie
 		// input: schema
 		// we assume the catalog from context
 		return retriever.GetSchema(
+		    use,
 		    EntryLookupInfo(CatalogType::SCHEMA_ENTRY,
-		                    QualifiedName(Identifier(default_db), Identifier(), Identifier(qualified_name[0])), use),
+		                    QualifiedName(Identifier(default_db), Identifier(), Identifier(qualified_name[0]))),
 		    OnEntryNotFound::THROW_EXCEPTION);
 	}
 	default: {
@@ -186,8 +186,8 @@ optional_ptr<SchemaCatalogEntry> IcebergUtils::GetSchemaEntry(CatalogEntryRetrie
 		vector<string> schema_parts(qualified_name.begin() + 1, qualified_name.end());
 		auto schema_name = StringUtil::Join(schema_parts, ".");
 		auto lookup_info = EntryLookupInfo(CatalogType::SCHEMA_ENTRY,
-		                                   QualifiedName(catalog_name, Identifier(), Identifier(schema_name)), use);
-		return retriever.GetSchema(lookup_info, OnEntryNotFound::THROW_EXCEPTION);
+		                                   QualifiedName(catalog_name, Identifier(), Identifier(schema_name)));
+		return retriever.GetSchema(use, lookup_info, OnEntryNotFound::THROW_EXCEPTION);
 	}
 	}
 }
@@ -204,7 +204,7 @@ string IcebergUtils::GetStorageLocation(CatalogEntryRetriever &retriever, const 
 		//! Fully qualified table reference, let's do a lookup
 		EntryLookupInfo table_info(CatalogType::TABLE_ENTRY,
 		                           QualifiedName(qualified_name[0], qualified_name[1], qualified_name[2]));
-		auto catalog_entry = retriever.GetEntry(table_info, OnEntryNotFound::RETURN_NULL);
+		auto catalog_entry = retriever.GetEntry(AclMode::NoRights, table_info, OnEntryNotFound::RETURN_NULL);
 		if (!catalog_entry) {
 			break;
 		}
@@ -239,7 +239,7 @@ IcebergResolvedMetadata IcebergUtils::ResolveTableMetadata(CatalogEntryRetriever
 		auto table_name =
 		    QualifiedName(Identifier(qualified_name[0]), Identifier(qualified_name[1]), Identifier(qualified_name[2]));
 		EntryLookupInfo table_info(CatalogType::TABLE_ENTRY, std::move(table_name));
-		auto catalog_entry = retriever.GetEntry(table_info, OnEntryNotFound::RETURN_NULL);
+		auto catalog_entry = retriever.GetEntry(AclMode::NoRights, table_info, OnEntryNotFound::RETURN_NULL);
 		if (catalog_entry && catalog_entry->type == CatalogType::TABLE_ENTRY) {
 			auto &table = catalog_entry->Cast<TableCatalogEntry>();
 			if (table.catalog.GetCatalogType() != "iceberg") {
