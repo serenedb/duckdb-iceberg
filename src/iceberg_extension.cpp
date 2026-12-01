@@ -19,6 +19,7 @@
 #include "catalog/rest/transaction/iceberg_transaction_manager.hpp"
 #include "function/iceberg_functions.hpp"
 #include "catalog/rest/api/catalog_api.hpp"
+#include "catalog/rest/storage/authorization/google.hpp"
 #include "catalog/rest/storage/authorization/oauth2.hpp"
 #include "catalog/rest/storage/authorization/sigv4.hpp"
 #include "catalog/rest/storage/iceberg_table_secret_provider.hpp"
@@ -34,6 +35,9 @@
 namespace duckdb {
 
 static void SetDefaultFormatVersion(ClientContext &context, SetScope scope, Value &parameter) {
+	if (parameter.IsNull()) {
+		throw InvalidConfigurationException("'%s' must be 2 or 3, got NULL", DEFAULT_FORMAT_VERSION_CONFIG_VARIABLE);
+	}
 	auto version = parameter.GetValue<uint64_t>();
 	if (version == 1) {
 		throw NotImplementedException("Writing Iceberg tables with format-version 1 is not supported, use 2 or 3");
@@ -131,7 +135,7 @@ static void LoadInternal(ExtensionLoader &loader) {
 	    SetScope::GLOBAL);
 	config.AddExtensionOption("iceberg_use_server_side_scan_planning",
 	                          "Whether or not to use server-side scanning planning (if available)",
-	                          LogicalType::BOOLEAN, Value::BOOLEAN(false), nullptr, SetScope::GLOBAL);
+	                          LogicalType::BOOLEAN, Value::BOOLEAN(false));
 	config.AddExtensionOption(
 	    "iceberg_logging_post_body_truncate_limit",
 	    "Maximum number of characters of a REST catalog POST body to include in Iceberg log messages. "
@@ -180,6 +184,11 @@ static void LoadInternal(ExtensionLoader &loader) {
 	OAuth2Authorization::SetCatalogSecretParameters(secret_function);
 	loader.RegisterFunction(secret_function);
 	IcebergTableSecretProvider::Register(loader);
+
+	CreateSecretFunction google_secret_function = {"iceberg", "google",
+	                                               GoogleAuthorization::CreateCatalogSecretFunction};
+	GoogleAuthorization::SetCatalogSecretParameters(google_secret_function);
+	loader.RegisterFunction(google_secret_function);
 
 	auto &log_manager = instance.GetLogManager();
 	log_manager.RegisterLogType(make_uniq<IcebergLogType>());
