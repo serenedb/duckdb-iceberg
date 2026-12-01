@@ -35,6 +35,9 @@
 namespace duckdb {
 
 static void SetDefaultFormatVersion(ClientContext &context, SetScope scope, Value &parameter) {
+	if (parameter.IsNull()) {
+		throw InvalidConfigurationException("'%s' must be 2 or 3, got NULL", DEFAULT_FORMAT_VERSION_CONFIG_VARIABLE);
+	}
 	auto version = parameter.GetValue<uint64_t>();
 	if (version == 1) {
 		throw NotImplementedException("Writing Iceberg tables with format-version 1 is not supported, use 2 or 3");
