@@ -3,6 +3,7 @@
 
 #include "duckdb/catalog/catalog_entry/schema_catalog_entry.hpp"
 #include "duckdb/common/enums/on_entry_not_found.hpp"
+#include "duckdb/common/atomic.hpp"
 #include "duckdb/common/string_util.hpp"
 
 #include "catalog/rest/api/catalog_api.hpp"
@@ -51,7 +52,7 @@ public:
 	bool HandleCreateConflict(CatalogTransaction &transaction, CatalogType catalog_type, const string &entry_name,
 	                          OnCreateConflict on_conflict, optional_ptr<IcebergTable> &replacement_table);
 	bool DoesExist() const {
-		return exists;
+		return exists.load(std::memory_order_relaxed);
 	}
 	//! The levels joined with '.': the key of this namespace in the schema set and in transaction state
 	string GetNamespaceKey() const {
@@ -62,7 +63,7 @@ private:
 	IcebergTableSet &GetCatalogSet(CatalogType type);
 	// does the schema actually exist? default is true, but this is set to false
 	// when a verify schema request is made.
-	bool exists;
+	atomic<bool> exists;
 	//! Keeps the parent namespace's entry alive
 	shared_ptr<IcebergSchemaEntry> parent;
 	//! Transaction-local entries and implicit ancestors share only their DuckDB object identifier.

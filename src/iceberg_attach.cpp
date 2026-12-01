@@ -2,6 +2,7 @@
 #include "catalog/rest/iceberg_catalog.hpp"
 
 #include "catalog/rest/storage/iceberg_authorization.hpp"
+#include "catalog/rest/storage/authorization/google.hpp"
 #include "catalog/rest/storage/authorization/oauth2.hpp"
 #include "catalog/rest/storage/authorization/sigv4.hpp"
 #include "catalog/rest/storage/authorization/none.hpp"
@@ -478,6 +479,7 @@ unique_ptr<Catalog> IcebergAttach::Attach(optional_ptr<StorageExtensionInfo> sto
 		fallback_options["purge_requested"] = Value::BOOLEAN(true);
 	}
 	auto auth_handler = CreateAuthorization(db, context, attach_options, &client_options);
+	const bool google_authorization = dynamic_cast<GoogleAuthorization *>(auth_handler.get()) != nullptr;
 	// The bootstrap URI may have come from a secret or an endpoint preset.
 	client_options["uri"] = attach_options.catalog_uri;
 	auto catalog =
@@ -513,7 +515,8 @@ unique_ptr<Catalog> IcebergAttach::Attach(optional_ptr<StorageExtensionInfo> sto
 	}
 	FilterIcebergAuthorizationOptions(resolved_options, authorization_type);
 	ParseAttachOptions(attach_options, default_schema, resolved_options);
-	if (AuthorizationChanged(bootstrap_options, resolved_options)) {
+	if (AuthorizationChanged(bootstrap_options, resolved_options) &&
+	    (!google_authorization || authorization_type != IcebergAuthorizationType::OAUTH2)) {
 		catalog->auth_handler = CreateAuthorization(db, context, attach_options);
 	} else {
 		// Already validated/consumed by the bootstrap authorization handler.
