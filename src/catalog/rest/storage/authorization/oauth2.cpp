@@ -1,4 +1,5 @@
 #include "catalog/rest/storage/authorization/oauth2.hpp"
+#include "catalog/rest/storage/authorization/google.hpp"
 
 #include "duckdb/main/extension_helper.hpp"
 #include "duckdb/common/exception/http_exception.hpp"
@@ -288,6 +289,11 @@ OAuth2Authorization::FromAttachOptions(AttachedDatabase &db, ClientContext &cont
 			DUCKDB_LOG(context, IcebergLogType, "'uri' is inferred from the ICEBERG secret '%s'",
 			           iceberg_secret->secret->GetName().GetIdentifierName());
 			input.catalog_uri = uri_from_secret.ToString();
+		}
+		if (StringUtil::CIEquals(iceberg_secret->secret->GetProvider().GetIdentifierName(), "google")) {
+			auto google_result = GoogleAuthorization::FromSecret(db, context, kv_iceberg_secret);
+			input.options = std::move(remaining_options);
+			return google_result;
 		}
 		// Secret properties are client configuration too. Resolve them before applying
 		// /config so defaults cannot replace them, and overrides can update individual

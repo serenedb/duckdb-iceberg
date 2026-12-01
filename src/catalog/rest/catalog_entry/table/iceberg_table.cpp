@@ -16,7 +16,6 @@
 #include "duckdb/parser/constraints/not_null_constraint.hpp"
 #include "duckdb/logging/logger.hpp"
 #include "duckdb/main/config.hpp"
-#include "duckdb/common/types/uuid.hpp"
 #include "duckdb/common/file_system.hpp"
 
 #include "iceberg_logging.hpp"
@@ -270,7 +269,8 @@ IcebergTable::GetVendedCredentials(ClientContext &context,
                                    optional_ptr<const case_insensitive_map_t<string>> config_override) const {
 	IRCAPITableCredentials result;
 	auto schema_component = IRCPathComponent::NamespaceComponent(schema.namespace_items, catalog.namespace_separator);
-	auto secret_base_name = UUID::ToString(UUID::GenerateRandomUUID());
+	auto secret_base_name = StringUtil::Format("__internal_ic_%s__%s__%s", catalog.GetName().GetIdentifierName(),
+	                                           schema_component.encoded, name);
 	case_insensitive_map_t<Value> user_defaults;
 	if (catalog.auth_handler->type == IcebergAuthorizationType::SIGV4) {
 		auto &sigv4_auth = catalog.auth_handler->Cast<SIGV4Authorization>();
