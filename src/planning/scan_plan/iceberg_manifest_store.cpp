@@ -251,8 +251,8 @@ void IcebergManifestStore::StartDataManifestScan(const vector<bool> &matching_ma
 		    make_uniq<IcebergManifestScanningState>(context.context, std::move(data_scan), committed_data_manifests);
 
 		auto &executor = data_manifest_read_state->executor;
-		auto &scheduler = TaskScheduler::GetScheduler(context.context);
-		auto num_threads = MinValue<idx_t>(scheduler.NumberOfThreads(), selected_committed_manifests.size());
+		auto num_threads =
+		    MinValue<idx_t>(TaskScheduler::QueryThreads(context.context), selected_committed_manifests.size());
 		for (idx_t i = 0; i < num_threads; i++) {
 			executor.ScheduleTask(make_uniq<ManifestReadTask>(*data_manifest_read_state));
 		}
@@ -351,8 +351,7 @@ void IcebergManifestStore::ReadDeleteManifests(const vector<idx_t> &manifest_ind
 				new_load->scan_state = make_shared_ptr<IcebergManifestScanningState>(
 				    context.context, std::move(scan), new_load->manifests, TaskSchedulerType::ASYNC);
 				auto &executor = new_load->scan_state->executor;
-				auto &scheduler = TaskScheduler::GetScheduler(context.context);
-				auto num_threads = MinValue<idx_t>(scheduler.NumberOfThreads(), to_read.size());
+				auto num_threads = MinValue<idx_t>(TaskScheduler::QueryThreads(context.context), to_read.size());
 				for (idx_t i = 0; i < num_threads; i++) {
 					executor.ScheduleTask(make_uniq<ManifestReadTask>(*new_load->scan_state));
 				}

@@ -39,7 +39,11 @@ optional_ptr<CatalogEntry> IcebergSchemaSet::GetEntry(ClientContext &context, co
 	}
 
 	// Track explicit lookups even when a discovery scan already pinned the schema.
-	auto verify_existence = iceberg_transaction.looked_up_entries.insert(name).second;
+	bool verify_existence;
+	{
+		lock_guard<mutex> guard(iceberg_transaction.lock);
+		verify_existence = iceberg_transaction.looked_up_entries.insert(name).second;
+	}
 	// Return an entry already referenced by this transaction directly.
 	auto transaction_entry = iceberg_transaction.schemas.find(name);
 	if (transaction_entry != iceberg_transaction.schemas.end()) {
@@ -207,15 +211,26 @@ void IcebergSchemaSet::LoadEntriesInternal(ClientContext &context) {
 
 void IcebergSchemaSet::ApplyListResult(IcebergTransaction &transaction, IcebergListSchemasResult schemas) {
 	// parents first, so that a nested namespace links to the entry of its parent
-	std::stable_sort(schemas.begin(), schemas.end(), [](const IRCAPISchema &lhs, const IRCAPISchema &rhs) {
-		return lhs.items.size() < rhs.items.size();
-	});
-	for (auto &schema : schemas) {
+	std::stable_sort(
+	    schemas.schemas.begin(), schemas.schemas.end(),
+	    [](const IRCAPISchema &lhs, const IRCAPISchema &rhs) { return lhs.items.size() < rhs.items.size(); });
+	unordered_set<string> listed;
+	for (auto &schema : schemas.schemas) {
 		if (schema.items.empty() ||
 		    std::any_of(schema.items.begin(), schema.items.end(), [](const string &item) { return item.empty(); })) {
 			throw InvalidConfigurationException("Iceberg catalog returned an empty namespace name");
 		}
-		CreateEntryInternal(MakeEntryInternal(transaction, std::move(schema.items)));
+		listed.insert(CreateEntryInternal(MakeEntryInternal(transaction, std::move(schema.items)))->GetNamespaceKey());
+	}
+	if (!schemas.complete) {
+		return;
+	}
+	for (auto it = entries.begin(); it != entries.end();) {
+		if (listed.find(it->first) == listed.end()) {
+			entries.erase(it++);
+		} else {
+			++it;
+		}
 	}
 }
 
