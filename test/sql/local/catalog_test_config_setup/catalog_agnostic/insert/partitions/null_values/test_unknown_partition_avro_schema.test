@@ -45,7 +45,7 @@ SET VARIABLE unknown_partition_manifest = (
 # Iceberg's unknown type maps to the primitive "null", not a union containing "null" twice.
 query TTITTI
 WITH fields AS (
-	SELECT unnest((value::JSON)->'$.fields[*]') AS field
+	SELECT unnest((decode(value)::JSON)->'$.fields[*]') AS field
 	FROM avro_metadata(getvariable('unknown_partition_manifest')) WHERE key = 'avro.schema'
 ), data_fields AS (
 	SELECT unnest(field->'$.type.fields[*]') AS field
