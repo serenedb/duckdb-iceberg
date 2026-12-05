@@ -123,13 +123,13 @@ from duckdb_logs() where type = 'Iceberg' and message like '%skipped%manifest_fi
 ----
 C, C
 
-# The same optional filter is pushed down during planning and execution, but must prune only once.
+# The same filter is pushed down during planning and execution, but must prune only once.
 query I
 select count(*) from duckdb_logs() where type = 'Iceberg' and message like '%skipped%manifest_file%';
 ----
 1
 
-# --- Optional filter inside a conjunction: read B, skip A and C once each ---
+# --- IN filter inside a conjunction: read B, skip A and C once each ---
 
 statement ok
 CALL truncate_duckdb_logs();

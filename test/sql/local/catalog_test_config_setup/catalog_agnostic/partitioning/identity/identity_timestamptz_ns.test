@@ -117,7 +117,7 @@ SET VARIABLE tsns_manifest = getvariable('tsns_manifests')[1];
 # A read/write round trip alone cannot establish interoperability with Java.
 query TTT
 WITH fields AS (
-	SELECT unnest((value::JSON)->'$.fields[*]') AS field
+	SELECT unnest((decode(value)::JSON)->'$.fields[*]') AS field
 	FROM avro_metadata(getvariable('tsns_manifest')) WHERE key = 'avro.schema'
 ), data_fields AS (
 	SELECT unnest(field->'$.type.fields[*]') AS field
