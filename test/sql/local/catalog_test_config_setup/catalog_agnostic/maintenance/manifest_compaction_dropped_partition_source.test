@@ -72,8 +72,8 @@ SET VARIABLE partition_manifest_path = (
 
 query IT
 SELECT
-    (SELECT value::INTEGER FROM avro_metadata(getvariable('partition_manifest_path')) WHERE key = 'schema-id'),
-    (SELECT (value::JSON)->>'$.fields[0].type' FROM avro_metadata(getvariable('partition_manifest_path')) WHERE key = 'schema');
+    (SELECT decode(value)::INTEGER FROM avro_metadata(getvariable('partition_manifest_path')) WHERE key = 'schema-id'),
+    (SELECT (decode(value)::JSON)->>'$.fields[0].type' FROM avro_metadata(getvariable('partition_manifest_path')) WHERE key = 'schema');
 ----
 1	long
 

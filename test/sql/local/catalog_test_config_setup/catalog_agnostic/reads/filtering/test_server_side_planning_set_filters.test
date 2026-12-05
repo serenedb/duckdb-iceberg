@@ -41,8 +41,7 @@ statement ok
 CALL enable_logging(level=debug);
 
 # ------------------------------------------------------------------
-# An IN list is pushed down wrapped in an optional filter. The wrapped
-# predicate is implied by the query, so it must reach the plan request.
+# An IN list is pushed down into the scan, so it must reach the plan request.
 # ------------------------------------------------------------------
 
 statement ok

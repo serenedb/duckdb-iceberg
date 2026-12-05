@@ -51,8 +51,8 @@ SET VARIABLE rewrite_partition_manifest = (
 # separately from manifest-only compaction, which preserves each existing manifest group's schema.
 query IT
 SELECT
-    (SELECT value::INTEGER FROM avro_metadata(getvariable('rewrite_partition_manifest')) WHERE key = 'schema-id'),
-    (SELECT (value::JSON)->>'$.fields[0].type' FROM avro_metadata(getvariable('rewrite_partition_manifest')) WHERE key = 'schema');
+    (SELECT decode(value)::INTEGER FROM avro_metadata(getvariable('rewrite_partition_manifest')) WHERE key = 'schema-id'),
+    (SELECT (decode(value)::JSON)->>'$.fields[0].type' FROM avro_metadata(getvariable('rewrite_partition_manifest')) WHERE key = 'schema');
 ----
 1	long
 
@@ -70,7 +70,7 @@ WHERE manifest_path = getvariable('rewrite_partition_manifest');
 0700000000000000	0700000000000000
 
 query I
-SELECT ((value::JSON)->>'$[0].field-id')::INTEGER
+SELECT ((decode(value)::JSON)->>'$[0].field-id')::INTEGER
 FROM avro_metadata(getvariable('rewrite_partition_manifest')) WHERE key = 'partition-spec';
 ----
 1000
