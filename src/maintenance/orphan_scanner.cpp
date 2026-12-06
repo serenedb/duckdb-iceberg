@@ -4,15 +4,12 @@
 #include "duckdb/catalog/catalog_transaction.hpp"
 #include "duckdb/common/enums/file_glob_options.hpp"
 #include "duckdb/common/exception.hpp"
-#include "duckdb/common/file_opener.hpp"
 #include "duckdb/common/file_system.hpp"
 #include "duckdb/common/multi_file/multi_file_list.hpp"
-#include "duckdb/common/opener_file_system.hpp"
 #include "duckdb/common/string_util.hpp"
 #include "duckdb/common/types/value.hpp"
 #include "duckdb/main/client_config.hpp"
 #include "duckdb/main/client_context_state.hpp"
-#include "duckdb/main/client_data.hpp"
 #include "duckdb/main/connection.hpp"
 #include "duckdb/main/config.hpp"
 #include "duckdb/main/extension_helper.hpp"
@@ -22,7 +19,6 @@
 #include <algorithm>
 #include <cstring>
 #include <iterator>
-#include <typeinfo>
 
 #ifdef _WIN32
 #include "duckdb/common/path.hpp"
@@ -219,46 +215,6 @@ bool HasNormalizedPathPrefix(const string &path, const string &prefix) {
 	       (prefix.back() == '/' || path[prefix.size()] == '/');
 }
 
-class OrphanFileSystem final : public OpenerFileSystem {
-public:
-	explicit OrphanFileSystem(OpenerFileSystem &fs) : fs(fs) {
-	}
-	explicit OrphanFileSystem(unique_ptr<OpenerFileSystem> private_fs)
-	    : owned_fs(std::move(private_fs)), fs(*owned_fs) {
-	}
-
-	FileSystem &GetFileSystem() const override {
-		return fs.GetFileSystem();
-	}
-
-	optional_ptr<FileOpener> GetOpener() const override {
-		return fs.GetOpener();
-	}
-
-protected:
-	unique_ptr<FileHandle> OpenFileExtended(const OpenFileInfo &file, FileOpenFlags flags,
-	                                        optional_ptr<FileOpener> opener) override {
-		// Avro requests caching even though the shared cache keys files only by path.
-		flags.SetCachingMode(CachingMode::NO_CACHING);
-		auto context =
-		    owned_fs && !IsLocalOrphanPath(file.path) ? FileOpener::TryGetClientContext(GetOpener()) : nullptr;
-		if (context) {
-			// A listing can hold on to the prior HTTPFS state.
-			context->registered_state->Remove("http_state");
-		}
-		auto handle = fs.OpenFile(file, flags, opener);
-		if (context) {
-			// The open handle owns its HTTP download state. Release the private connection's reference.
-			context->registered_state->Remove("http_state");
-		}
-		return handle;
-	}
-
-private:
-	unique_ptr<OpenerFileSystem> owned_fs;
-	OpenerFileSystem &fs;
-};
-
 } // namespace
 
 bool IsLocalOrphanPath(const string &path) {
@@ -282,23 +238,11 @@ Connection OpenOrphanStorage(ClientContext &caller, const IcebergTable &table, c
 	io.config.user_settings = caller.config.user_settings;
 	io.logger = caller.logger;
 	auto &original_fs = FileSystem::GetFileSystem(caller);
-	auto &io_fs = ClientData::Get(io).client_file_system;
-	auto original = dynamic_cast<OpenerFileSystem *>(&original_fs);
-	if (original && IsLocalOrphanPath(root) && IsLocalOrphanPath(metadata_location)) {
-		// Only the Avro reader needs a separate context to override its cache mode.
-		// The underlying local filesystem uses the caller's opener and transaction.
+	if (IsLocalOrphanPath(root) && IsLocalOrphanPath(metadata_location)) {
 		table.LoadCredentials(caller);
-		io_fs = make_uniq<OrphanFileSystem>(*original);
 		io.transaction.BeginTransaction();
 		return connection;
 	}
-	auto isolated = dynamic_cast<OpenerFileSystem *>(io_fs.get());
-	if (!original || !isolated || typeid(original_fs) != typeid(*io_fs) ||
-	    &original->GetFileSystem() != &isolated->GetFileSystem() || !original->GetOpener() || !isolated->GetOpener() ||
-	    typeid(*original->GetOpener()) != typeid(*isolated->GetOpener())) {
-		throw InvalidConfigurationException("iceberg_remove_orphan_files cannot inherit the caller's file system");
-	}
-	io_fs = make_uniq<OrphanFileSystem>(unique_ptr_cast<FileSystem, OpenerFileSystem>(std::move(io_fs)));
 	io.transaction.BeginTransaction();
 
 	auto &manager = SecretManager::Get(caller);
@@ -692,7 +636,7 @@ private:
 		const auto scheme_length = scheme.size();
 		const auto key_prefix = input.paths.ReferenceKey(prefix);
 		// Route validation covers the whole prefix, including the paths returned by globbing.
-		auto files = fs.Glob(pattern, FileGlobOptions::ALLOW_EMPTY, nullptr);
+		auto files = fs.Glob(pattern, FileGlobOptions::ALLOW_EMPTY);
 		for (const auto &info : files->Files()) {
 			input.context.InterruptCheck();
 			if (info.path == pattern && !info.extended_info) {

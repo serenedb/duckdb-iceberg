@@ -100,7 +100,7 @@ using namespace duckdb;
 
 namespace {
 
-FileSystem &TestLocalFileSystem() {
+LocalFileSystem &TestLocalFileSystem() {
 	static LocalFileSystem fs;
 	return fs;
 }
@@ -143,7 +143,7 @@ struct PlanningTest {
 
 	~PlanningTest() {
 		connection.Query("ROLLBACK");
-		TestLocalFileSystem().RemoveDirectory(root);
+		TestLocalFileSystem().RemoveDirectory(root, nullptr);
 	}
 
 	unique_ptr<FunctionData> Bind() {
@@ -1199,8 +1199,7 @@ public:
 	bool CanHandleFile(const string &file) override {
 		return file == path;
 	}
-	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags,
-	                                optional_ptr<FileOpener> opener = nullptr) override {
+	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags, optional_ptr<FileOpener> opener) override {
 		unique_lock<mutex> guard(lock);
 		opens++;
 		entered = true;
@@ -1252,8 +1251,7 @@ public:
 	bool CanHandleFile(const string &file) override {
 		return paths.count(file) > 0;
 	}
-	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags,
-	                                optional_ptr<FileOpener> opener = nullptr) override {
+	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags, optional_ptr<FileOpener> opener) override {
 		{
 			unique_lock<mutex> guard(lock);
 			active++;
@@ -1292,8 +1290,7 @@ public:
 	bool CanHandleFile(const string &file) override {
 		return file == path;
 	}
-	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags,
-	                                optional_ptr<FileOpener> opener = nullptr) override {
+	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags, optional_ptr<FileOpener> opener) override {
 		{
 			lock_guard<mutex> guard(lock);
 			opened = true;
@@ -1823,8 +1820,7 @@ public:
 	bool CanHandleFile(const string &file) override {
 		return file == path;
 	}
-	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags,
-	                                optional_ptr<FileOpener> opener = nullptr) override {
+	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags, optional_ptr<FileOpener> opener) override {
 		{
 			lock_guard<mutex> guard(lock);
 			opened = true;

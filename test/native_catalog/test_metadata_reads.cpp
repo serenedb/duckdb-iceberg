@@ -1,4 +1,5 @@
 #include "catch.hpp"
+#include "bound_file_system.hpp"
 #include "duckdb.hpp"
 #include "common/iceberg_utils.hpp"
 #include "core/metadata/iceberg_table_metadata.hpp"
@@ -8,7 +9,6 @@
 #include "duckdb/common/open_file_info.hpp"
 #include "duckdb/main/client_context.hpp"
 #include "duckdb/main/database.hpp"
-#include "duckdb/storage/external_file_cache/caching_file_system_wrapper.hpp"
 #include "http/httpfs_client.hpp"
 
 using namespace duckdb;
@@ -17,7 +17,7 @@ namespace {
 
 static constexpr const char *ORIGIN = "http://iceberg-metadata.invalid";
 
-FileSystem &TestLocalFileSystem() {
+LocalFileSystem &TestLocalFileSystem() {
 	static LocalFileSystem fs;
 	return fs;
 }
@@ -162,17 +162,16 @@ struct MetadataReadTest {
 		// Each read gets a new connection and HTTPFS query state. Only the database's external cache survives.
 		Connection connection(database);
 		connection.BeginTransaction();
-		auto fs = make_shared_ptr<CachingFileSystemWrapper>(FileSystem::GetFileSystem(*connection.context),
-		                                                    *database.instance);
-		auto result = IcebergTableMetadata::Parse(file, *fs, codec);
+		auto result = IcebergTableMetadata::Parse(file, FileSystem::GetFileSystem(*connection.context), codec);
 		connection.Commit();
 		return result;
 	}
 
 	static string Fixture(const string &path) {
 		auto &fs = TestLocalFileSystem();
+		BoundFileSystem bound_fs(fs, nullptr);
 		return IcebergUtils::FileToString(
-		    fs.JoinPath(FileSystem::GetWorkingDirectory(), "data/persistent/iceberg", path), fs);
+		    fs.JoinPath(FileSystem::GetWorkingDirectory(), "data/persistent/iceberg", path), bound_fs);
 	}
 
 	shared_ptr<MetadataHTTPState> state;

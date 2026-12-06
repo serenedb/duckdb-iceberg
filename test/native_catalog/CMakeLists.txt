@@ -15,8 +15,9 @@ build_extension_library(
   catalog_router.cpp catalog_transport.cpp)
 
 add_executable(unittest_iceberg_native test_native_catalog.cpp)
-target_include_directories(unittest_iceberg_native
-                           PRIVATE ${CMAKE_SOURCE_DIR}/third_party/catch)
+target_include_directories(
+  unittest_iceberg_native PRIVATE ${CMAKE_SOURCE_DIR}/third_party/catch
+                                  ${CMAKE_SOURCE_DIR}/test/include)
 set_target_properties(
   unittest_iceberg_native PROPERTIES RUNTIME_OUTPUT_DIRECTORY
                                      ${CMAKE_BINARY_DIR}/test)
@@ -82,6 +83,7 @@ add_executable(unittest_iceberg_cache test_load_table_cache.cpp
 target_include_directories(
   unittest_iceberg_cache
   PRIVATE ${CMAKE_SOURCE_DIR}/third_party/catch
+          ${CMAKE_SOURCE_DIR}/test/include
           ${CMAKE_CURRENT_LIST_DIR}/../../src/include
           ${DUCKDB_EXTENSION_HTTPFS_INCLUDE_PATH})
 set_target_properties(

@@ -1,5 +1,6 @@
 #define CATCH_CONFIG_RUNNER
 #include "catch.hpp"
+#include "bound_file_system.hpp"
 #include "catalog_model.hpp"
 #include "duckdb.hpp"
 #include "duckdb/common/local_file_system.hpp"
@@ -10,7 +11,7 @@ using iceberg_test::Json;
 
 namespace {
 
-FileSystem &TestLocalFileSystem() {
+LocalFileSystem &TestLocalFileSystem() {
 	static LocalFileSystem fs;
 	return fs;
 }
@@ -22,15 +23,14 @@ string TestRoot() {
 }
 
 //! Fail at the filesystem boundary after one metadata file has already been completed.
-class FailingFileSystem : public FileSystem {
+class FailingFileSystem : public BaseFileSystem {
 public:
 	FailingFileSystem() : local(make_uniq<LocalFileSystem>()) {
 	}
 	string GetName() const override {
 		return "NativeCatalogFailingFileSystem";
 	}
-	unique_ptr<FileHandle> OpenFile(const string &path, FileOpenFlags flags,
-	                                optional_ptr<FileOpener> opener = nullptr) override {
+	unique_ptr<FileHandle> OpenFile(const string &path, FileOpenFlags flags, optional_ptr<FileOpener> opener) override {
 		if (flags.OpenForWriting() && StringUtil::EndsWith(path, ".metadata.json")) {
 			metadata_writes++;
 			if (fail_at && metadata_writes == fail_at) {
@@ -39,18 +39,18 @@ public:
 		}
 		return local->OpenFile(path, flags, opener);
 	}
-	void CreateDirectoriesRecursive(const string &path, optional_ptr<FileOpener> opener = nullptr) override {
+	void CreateDirectoriesRecursive(const string &path, optional_ptr<FileOpener> opener) override {
 		local->CreateDirectoriesRecursive(path, opener);
 	}
 	void RemoveOwnedRoot(const string &root) {
-		local->RemoveDirectory(root);
+		local->RemoveDirectory(root, nullptr);
 	}
 
 	idx_t metadata_writes = 0;
 	idx_t fail_at = 0;
 
 private:
-	unique_ptr<FileSystem> local;
+	unique_ptr<LocalFileSystem> local;
 };
 
 unique_ptr<QueryResult> Query(Connection &connection, const string &sql) {
@@ -67,7 +67,8 @@ unique_ptr<QueryResult> Query(Connection &connection, const string &sql) {
 TEST_CASE("Native catalog publishes no table when the second metadata write fails", "[iceberg_native]") {
 	FailingFileSystem fs;
 	auto root = TestRoot();
-	iceberg_test::Catalog catalog(fs, root);
+	BoundFileSystem bound_fs(fs, nullptr);
+	iceberg_test::Catalog catalog(bound_fs, root);
 	REQUIRE(catalog.Request("POST", "/v1/namespaces", R"({"namespace":["atomic"]})")->status == HTTPStatusCode::OK_200);
 	for (auto name : {"a", "b"}) {
 		auto body =
@@ -143,7 +144,7 @@ TEST_CASE("Native catalog state belongs to the database, not its initializing co
 		                    "SELECT status FROM iceberg_test_catalog_request('GET', '/v1/namespaces/survives', NULL)");
 		REQUIRE(result->Collection().GetValue(0, 0).GetValue<int32_t>() == 404);
 	}
-	TestLocalFileSystem().RemoveDirectory(root);
+	TestLocalFileSystem().RemoveDirectory(root, nullptr);
 }
 
 int main(int argc, char **argv) {
