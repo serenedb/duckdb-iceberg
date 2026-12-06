@@ -1842,7 +1842,7 @@ private:
 //! Throws from the next task start hook once armed, and lets a test wait until that happened.
 class ThrowingTaskStartState : public ClientContextState {
 public:
-	void OnTaskStart(ClientContext &context) override {
+	void OnTaskStart(Context &context) override {
 		{
 			lock_guard<mutex> guard(lock);
 			if (!armed) {
