@@ -7,7 +7,7 @@
 #include "duckdb/common/serializer/memory_stream.hpp"
 #include "duckdb/common/types/uuid.hpp"
 #include "duckdb/main/database_manager.hpp"
-#include "duckdb/transaction/meta_transaction.hpp"
+#include "duckdb/transaction/transaction_context.hpp"
 #include "catalog/rest/catalog_entry/table/iceberg_table.hpp"
 #include "planning/snapshot/iceberg_scan_info.hpp"
 
@@ -54,7 +54,7 @@ struct ScanSerializationTest {
 
 	void StartQuery() {
 		auto &context = *connection.context;
-		MetaTransaction::Get(context).SetActiveQuery(DatabaseManager::Get(context).GetNewQueryNumber());
+		context.transaction.SetActiveQuery(DatabaseManager::Get(context).GetNewQueryNumber());
 	}
 
 	BoundScan Bind() {
@@ -225,8 +225,7 @@ TEST_CASE("Iceberg scan serialization rejects reuse outside its binding statemen
 		Connection other(test.database);
 		Query(other, "BEGIN");
 		// Matching a query number is insufficient: the transaction identity must also match.
-		MetaTransaction::Get(*other.context)
-		    .SetActiveQuery(MetaTransaction::Get(*test.connection.context).GetActiveQuery());
+		other.context->transaction.SetActiveQuery(test.connection.context->transaction.GetActiveQuery());
 		REQUIRE_THROWS_WITH(test.Deserialize(original, stream, other),
 		                    Catch::Contains("within the statement that bound the scan"));
 		Query(other, "ROLLBACK");

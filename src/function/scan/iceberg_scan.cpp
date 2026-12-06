@@ -30,7 +30,7 @@
 #include "duckdb/common/file_opener.hpp"
 #include "duckdb/common/file_system.hpp"
 #include "duckdb/main/extension/extension_loader.hpp"
-#include "duckdb/transaction/meta_transaction.hpp"
+#include "duckdb/transaction/transaction_context.hpp"
 
 #include "common/iceberg_utils.hpp"
 #include "iceberg_options.hpp"
@@ -103,7 +103,7 @@ static void IcebergScanSerialize(Serializer &serializer, const optional_ptr<cons
 	}
 	if (!scan_info.serialization_query_id.IsValid() ||
 	    scan_info.serialization_query_id.GetIndex() == MAXIMUM_QUERY_ID || !context.HasActiveTransaction() ||
-	    scan_info.serialization_query_id.GetIndex() != context.ActiveTransaction().active_query.load()) {
+	    scan_info.serialization_query_id.GetIndex() != context.transaction.GetActiveQuery()) {
 		throw NotImplementedException(
 		    "IcebergScan serialization is only supported within the statement that bound the scan");
 	}
@@ -179,7 +179,7 @@ static unique_ptr<FunctionData> IcebergScanDeserialize(Deserializer &deserialize
 	// Snapshot/schema IDs do not identify transaction-local writes, credentials, or attachment options.
 	// Reject delayed and cross-connection replay before resolving any table state.
 	if (!context.HasActiveTransaction() || !query_id.IsValid() || query_id.GetIndex() == MAXIMUM_QUERY_ID ||
-	    query_id.GetIndex() != context.ActiveTransaction().active_query.load()) {
+	    query_id.GetIndex() != context.transaction.GetActiveQuery()) {
 		ThrowCannotCopyScan(qualified_name, "serialization is only supported within the statement that bound the scan");
 	}
 	auto catalog = Catalog::GetCatalogEntry(context, qualified_name.Catalog());
