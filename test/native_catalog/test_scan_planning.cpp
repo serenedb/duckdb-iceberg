@@ -100,6 +100,11 @@ using namespace duckdb;
 
 namespace {
 
+FileSystem &TestLocalFileSystem() {
+	static LocalFileSystem fs;
+	return fs;
+}
+
 void Query(Connection &connection, const string &sql) {
 	auto result = connection.Query(sql);
 	if (result->HasError()) {
@@ -126,8 +131,8 @@ IcebergTableFilters Filters(ClientContext &context, const LogicalType &schema, c
 
 struct PlanningTest {
 	PlanningTest()
-	    : root(FileSystem::CreateLocal()->JoinPath(FileSystem::GetWorkingDirectory(), "duckdb_unittest_tempdir",
-	                                               "planning-api-" + UUID::ToString(UUID::GenerateRandomUUID()))),
+	    : root(TestLocalFileSystem().JoinPath(FileSystem::GetWorkingDirectory(), "duckdb_unittest_tempdir",
+	                                          "planning-api-" + UUID::ToString(UUID::GenerateRandomUUID()))),
 	      database(nullptr), connection(database) {
 		Query(connection, "CALL iceberg_test_catalog_init('" + root + "')");
 		Query(connection, "ATTACH '' AS lake (TYPE ICEBERG, URI 'http://iceberg-mock.invalid', "
@@ -138,7 +143,7 @@ struct PlanningTest {
 
 	~PlanningTest() {
 		connection.Query("ROLLBACK");
-		FileSystem::CreateLocal()->RemoveDirectory(root);
+		TestLocalFileSystem().RemoveDirectory(root);
 	}
 
 	unique_ptr<FunctionData> Bind() {
