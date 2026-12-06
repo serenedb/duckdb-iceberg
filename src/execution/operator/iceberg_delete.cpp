@@ -383,8 +383,8 @@ public:
 		auto &context = event->GetClientContext();
 		context.InterruptCheck();
 		auto &fs = FileSystem::GetFileSystem(context);
-		IcebergPuffinWriter writer(fs, DeleteFilePath(fs, inputs[0].get().delete_file.data_file_path, "puffin"),
-		                           context);
+		IcebergPuffinWriter writer(fs, context,
+		                           DeleteFilePath(fs, inputs[0].get().delete_file.data_file_path, "puffin"));
 		for (auto &entry : inputs) {
 			context.InterruptCheck();
 			auto &input = entry.get();

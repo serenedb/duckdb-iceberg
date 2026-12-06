@@ -71,7 +71,7 @@ struct ReplacementTest {
 
 	~ReplacementTest() {
 		connection.Query("ROLLBACK");
-		TestLocalFileSystem().RemoveDirectory(root, nullptr);
+		TestLocalFileSystem().RemoveDirectory(database.instance->GetContext(), root);
 	}
 
 	IcebergCatalog &Catalog() {

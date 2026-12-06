@@ -49,7 +49,7 @@ struct ScanSerializationTest {
 
 	~ScanSerializationTest() {
 		connection.Query("ROLLBACK");
-		TestLocalFileSystem().RemoveDirectory(root, nullptr);
+		TestLocalFileSystem().RemoveDirectory(database.instance->GetContext(), root);
 	}
 
 	void StartQuery() {

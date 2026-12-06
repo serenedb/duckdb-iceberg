@@ -143,7 +143,7 @@ struct PlanningTest {
 
 	~PlanningTest() {
 		connection.Query("ROLLBACK");
-		TestLocalFileSystem().RemoveDirectory(root, nullptr);
+		TestLocalFileSystem().RemoveDirectory(database.instance->GetContext(), root);
 	}
 
 	unique_ptr<FunctionData> Bind() {
@@ -1199,7 +1199,7 @@ public:
 	bool CanHandleFile(const string &file) override {
 		return file == path;
 	}
-	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags, optional_ptr<FileOpener> opener) override {
+	unique_ptr<FileHandle> OpenFile(Context &context, const string &file, FileOpenFlags flags) override {
 		unique_lock<mutex> guard(lock);
 		opens++;
 		entered = true;
@@ -1213,7 +1213,7 @@ public:
 		if (failure == 2) {
 			throw InterruptException();
 		}
-		return LocalFileSystem::OpenFile(file, flags, opener);
+		return LocalFileSystem::OpenFile(context, file, flags);
 	}
 	bool WaitForReader() {
 		unique_lock<mutex> guard(lock);
@@ -1251,7 +1251,7 @@ public:
 	bool CanHandleFile(const string &file) override {
 		return paths.count(file) > 0;
 	}
-	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags, optional_ptr<FileOpener> opener) override {
+	unique_ptr<FileHandle> OpenFile(Context &context, const string &file, FileOpenFlags flags) override {
 		{
 			unique_lock<mutex> guard(lock);
 			active++;
@@ -1263,7 +1263,7 @@ public:
 			}
 			active--;
 		}
-		return LocalFileSystem::OpenFile(file, flags, opener);
+		return LocalFileSystem::OpenFile(context, file, flags);
 	}
 	idx_t MaxOverlappingOpens() {
 		lock_guard<mutex> guard(lock);
@@ -1290,7 +1290,7 @@ public:
 	bool CanHandleFile(const string &file) override {
 		return file == path;
 	}
-	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags, optional_ptr<FileOpener> opener) override {
+	unique_ptr<FileHandle> OpenFile(Context &context, const string &file, FileOpenFlags flags) override {
 		{
 			lock_guard<mutex> guard(lock);
 			opened = true;
@@ -1820,7 +1820,7 @@ public:
 	bool CanHandleFile(const string &file) override {
 		return file == path;
 	}
-	unique_ptr<FileHandle> OpenFile(const string &file, FileOpenFlags flags, optional_ptr<FileOpener> opener) override {
+	unique_ptr<FileHandle> OpenFile(Context &context, const string &file, FileOpenFlags flags) override {
 		{
 			lock_guard<mutex> guard(lock);
 			opened = true;
