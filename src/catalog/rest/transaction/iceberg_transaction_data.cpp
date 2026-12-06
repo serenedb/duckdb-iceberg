@@ -100,9 +100,8 @@ static optional<int64_t> LoadExistingManifestList(ClientContext &context, const 
 	return base_snapshot_id;
 }
 
-IcebergTransactionData::IcebergTransactionData(ClientContext &context, IcebergTransaction &transaction,
-                                               const IcebergTable &table_info)
-    : context(context), transaction(transaction), table_info(table_info) {
+IcebergTransactionData::IcebergTransactionData(IcebergTransaction &transaction, const IcebergTable &table_info)
+    : transaction(transaction), table_info(table_info) {
 	initial_table_uuid = table_info.GetMetadata().table_uuid;
 	initial_format_version = table_info.GetMetadata().iceberg_version;
 	initial_schema_id = table_info.GetMetadata().GetCurrentSchemaId();
@@ -251,7 +250,7 @@ bool IcebergTransactionData::RetryStateMatches(const IcebergTable &table) const 
 }
 
 void IcebergTransactionData::CacheExistingManifestList(
-    lock_guard<mutex> &guard, const IcebergTableMetadata &metadata,
+    ClientContext &context, lock_guard<mutex> &guard, const IcebergTableMetadata &metadata,
     optional_ptr<const vector<IcebergManifestListEntry>> manifest_list) {
 	if (!alters.empty()) {
 		return;
@@ -260,7 +259,7 @@ void IcebergTransactionData::CacheExistingManifestList(
 	scan_sequence_number = IcebergSnapshot::NextSequenceNumber(metadata.last_sequence_number);
 }
 
-void IcebergTransactionData::AddSnapshot(IcebergSnapshotOperationType operation,
+void IcebergTransactionData::AddSnapshot(ClientContext &context, IcebergSnapshotOperationType operation,
                                          vector<IcebergManifestEntry> &&data_files,
                                          IcebergManifestDeletes &&altered_manifests, bool merge_action) {
 	//! Serialize snapshot operations so transaction scans retain their insertion order.
@@ -268,7 +267,7 @@ void IcebergTransactionData::AddSnapshot(IcebergSnapshotOperationType operation,
 	VerifyNoSnapshotExpiration(updates, "Data changes");
 
 	auto &table_metadata = table_info.GetMetadata();
-	CacheExistingManifestList(guard, table_metadata);
+	CacheExistingManifestList(context, guard, table_metadata);
 
 	IcebergManifestContentType manifest_content_type;
 	switch (operation) {
@@ -352,14 +351,14 @@ void IcebergTransactionData::AddSnapshotUpdate(unique_ptr<IcebergAddSnapshot> ad
 	has_pending_v3_snapshot |= table_info.GetMetadata().iceberg_version >= 3;
 }
 
-void IcebergTransactionData::AddDeleteSnapshot(partitioned_manifest_entry_map_t &&delete_files,
+void IcebergTransactionData::AddDeleteSnapshot(ClientContext &context, partitioned_manifest_entry_map_t &&delete_files,
                                                IcebergManifestDeletes &&altered_manifests, bool merge_action) {
 	//! Serialize snapshot operations so transaction scans retain their insertion order.
 	lock_guard<mutex> guard(lock);
 	VerifyNoSnapshotExpiration(updates, "Data changes");
 
 	auto &table_metadata = table_info.GetMetadata();
-	CacheExistingManifestList(guard, table_metadata);
+	CacheExistingManifestList(context, guard, table_metadata);
 
 	auto add_snapshot = make_uniq<IcebergAddSnapshot>(table_info, IcebergSnapshotOperationType::DELETE);
 	AddPendingDeleteManifests(*add_snapshot, std::move(delete_files));
@@ -370,7 +369,7 @@ void IcebergTransactionData::AddDeleteSnapshot(partitioned_manifest_entry_map_t 
 	AddSnapshotUpdate(std::move(add_snapshot), std::move(altered_manifests), merge_action);
 }
 
-void IcebergTransactionData::AddOverwriteSnapshot(vector<IcebergManifestEntry> &&data_files,
+void IcebergTransactionData::AddOverwriteSnapshot(ClientContext &context, vector<IcebergManifestEntry> &&data_files,
                                                   IcebergManifestDeletes &&replaced_files, bool replace_partitions,
                                                   optional_ptr<const vector<IcebergManifestListEntry>> manifest_list) {
 	//! Serialize snapshot operations so transaction scans retain their insertion order.
@@ -378,7 +377,7 @@ void IcebergTransactionData::AddOverwriteSnapshot(vector<IcebergManifestEntry> &
 	VerifyNoSnapshotExpiration(updates, "Data changes");
 
 	auto &table_metadata = table_info.GetMetadata();
-	CacheExistingManifestList(guard, table_metadata, manifest_list);
+	CacheExistingManifestList(context, guard, table_metadata, manifest_list);
 
 	//! Without written rows the snapshot only removes files, which is a DELETE.
 	auto operation =
@@ -401,7 +400,7 @@ void IcebergTransactionData::AddOverwriteSnapshot(vector<IcebergManifestEntry> &
 	AddSnapshotUpdate(std::move(add_snapshot), std::move(replaced_files), false);
 }
 
-void IcebergTransactionData::AddUpdateSnapshot(partitioned_manifest_entry_map_t &&delete_files,
+void IcebergTransactionData::AddUpdateSnapshot(ClientContext &context, partitioned_manifest_entry_map_t &&delete_files,
                                                vector<IcebergManifestEntry> &&data_files,
                                                IcebergManifestDeletes &&altered_manifests, bool merge_action) {
 	//! Serialize snapshot operations so transaction scans retain their insertion order.
@@ -410,7 +409,7 @@ void IcebergTransactionData::AddUpdateSnapshot(partitioned_manifest_entry_map_t 
 
 	auto &table_metadata = table_info.GetMetadata();
 
-	CacheExistingManifestList(guard, table_metadata);
+	CacheExistingManifestList(context, guard, table_metadata);
 
 	auto data_manifest_metadata =
 	    IcebergManifestMetadata::FromTableMetadata(table_metadata, IcebergManifestContentType::DATA);

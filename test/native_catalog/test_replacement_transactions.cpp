@@ -78,7 +78,7 @@ struct ReplacementTest {
 		auto &table =
 		    duckdb::Catalog::GetEntry(*connection.context, lookup).Cast<IcebergTableSchemaVersion>().table_info;
 		auto &transaction = IcebergTransaction::Get(*connection.context, Catalog());
-		auto &updated_table = transaction.GetOrCreateAlter().GetOrInitializeTable(table);
+		auto &updated_table = transaction.GetOrCreateAlter().GetOrInitializeTable(*connection.context, table);
 		updated_table.GetOrCreateTransactionData(transaction);
 		return updated_table;
 	}

@@ -148,7 +148,7 @@ optional_ptr<CatalogEntry> IcebergSchemaEntry::CreateTable(CatalogTransaction &t
 		return nullptr;
 	}
 	if (replacement_table) {
-		auto &table_info = iceberg_transaction.GetOrCreateAlter().GetOrInitializeTable(*replacement_table);
+		auto &table_info = iceberg_transaction.GetOrCreateAlter().GetOrInitializeTable(context, *replacement_table);
 		IcebergTableSet::ReplaceDefinition(context, table_info, base_info);
 		table_info.GetOrCreateTransactionData(iceberg_transaction)
 		    .TableReplaceContents(table_info.GetMetadataMutable());
@@ -764,13 +764,13 @@ void IcebergSchemaEntry::Alter(CatalogTransaction transaction, AlterInfo &info) 
 				}
 				D_ASSERT(state && state->IsDroppedOrRenamed());
 			}
-			irc_transaction.RenameTable(catalog_table_info, new_name.GetIdentifierName());
+			irc_transaction.RenameTable(context, catalog_table_info, new_name.GetIdentifierName());
 			return;
 		}
 	}
 
 	auto &alter = irc_transaction.GetOrCreateAlter();
-	auto &updated_table = alter.GetOrInitializeTable(catalog_table_info);
+	auto &updated_table = alter.GetOrInitializeTable(context, catalog_table_info);
 	auto &transaction_data = updated_table.GetOrCreateTransactionData(irc_transaction);
 	auto &current_schema = updated_table.GetMetadataMutable().GetLatestSchema();
 
@@ -829,7 +829,7 @@ void IcebergSchemaEntry::Alter(CatalogTransaction transaction, AlterInfo &info) 
 		// Ensure schema is the same as current
 		transaction_data.TableAddAssertCurrentSchemaId();
 
-		updated_table.SetSortedBy(irc_transaction, sort_info.orders, current_schema);
+		updated_table.SetSortedBy(context, irc_transaction, sort_info.orders, current_schema);
 		return;
 	}
 	case AlterTableType::ADD_COLUMN: {
@@ -1276,7 +1276,7 @@ pair<int32_t, int32_t> IcebergSchemaEntry::MoveColumn(ClientContext &context, Ic
 		return make_pair(previous_schema_id, previous_schema_id);
 	}
 	auto current_schema_id = previous_schema_id;
-	ApplyTableUpdate(guard, table.table_info, irc_transaction, [&](IcebergTable &updated_table) {
+	ApplyTableUpdate(context, guard, table.table_info, irc_transaction, [&](IcebergTable &updated_table) {
 		auto &transaction_data = updated_table.GetOrCreateTransactionData(irc_transaction);
 		IntroduceNewSchema(context, updated_table, transaction_data, new_schema);
 		current_schema_id = updated_table.GetMetadata().GetCurrentSchemaId();
