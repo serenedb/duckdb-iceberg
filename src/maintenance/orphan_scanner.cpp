@@ -279,8 +279,8 @@ Connection OpenOrphanStorage(ClientContext &caller, const IcebergTable &table, c
 	// settings map and transaction, and follows cancellation of the calling query.
 	auto connection = Connection::CreateInternal(caller);
 	auto &io = *connection.context;
-	io.config.user_settings = caller.config.user_settings;
-	io.logger = caller.logger;
+	ClientConfig::GetConfig(io).user_settings = ClientConfig::GetConfig(caller).user_settings;
+	io.GetContext().SetLogger(caller.GetContext().GetLoggerPtr());
 	auto &original_fs = FileSystem::GetFileSystem(caller);
 	auto &io_fs = ClientData::Get(io).client_file_system;
 	auto original = dynamic_cast<OpenerFileSystem *>(&original_fs);
@@ -324,7 +324,7 @@ Connection OpenOrphanStorage(ClientContext &caller, const IcebergTable &table, c
 		optional_ptr<const ConfigurationOption> option;
 		auto index = config.TryGetSettingIndex(name, option);
 		if (index.IsValid()) {
-			io.config.user_settings.SetUserSetting(index.GetIndex(), std::move(value));
+			ClientConfig::GetConfig(io).user_settings.SetUserSetting(index.GetIndex(), std::move(value));
 		}
 	};
 	Value use_global(true);
@@ -340,7 +340,8 @@ Connection OpenOrphanStorage(ClientContext &caller, const IcebergTable &table, c
 		    scope.GetScope() == SettingScope::GLOBAL) {
 			continue;
 		}
-		io.config.user_settings.SetUserSetting(entry.second.setting_index.GetIndex(), std::move(value));
+		ClientConfig::GetConfig(io).user_settings.SetUserSetting(entry.second.setting_index.GetIndex(),
+		                                                         std::move(value));
 	}
 	// These are DuckDB core options, outside the extension setting registry.
 	for (const auto *name : {"http_proxy", "http_proxy_username", "http_proxy_password"}) {

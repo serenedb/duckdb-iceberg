@@ -2120,8 +2120,8 @@ TEST_CASE("Iceberg delete file read task that fails before it runs reaches the o
 	// Two read tasks, and no thread besides the two callers below that could run them.
 	DeleteFileLoadTest test(IcebergDeleteExecutionState::DELETE_FILES_PER_READ_TASK + 1,
 	                        {"SET threads=2", "SET external_threads=2", "SET async_threads=0"});
-	auto hook =
-	    test.test.connection.context->registered_state->GetOrCreate<ThrowingTaskStartState>("throwing_task_start");
+	auto hook = test.test.connection.context->GetContext().GetRegisteredState().GetOrCreate<ThrowingTaskStartState>(
+	    "throwing_task_start");
 	auto &last = test.descriptors.back();
 	auto gated = make_uniq<GatedManifestFileSystem>(test.descriptors.front().file_path, 0);
 	auto &gate = *gated;
