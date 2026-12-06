@@ -36,7 +36,7 @@ public:
 	void VerifySnapshotExpirationAllowed() const;
 	bool IsFileInvalidated(const IcebergFileIdentity &file) const;
 	bool HasInvalidatedFiles() const;
-	shared_ptr<IcebergMergeDeleteCollector> GetMergeDeleteCollector(idx_t action_count);
+	shared_ptr<IcebergMergeDeleteCollector> GetMergeDeleteCollector(ClientContext &context, idx_t action_count);
 	void VerifyMergeDeletesComplete() const;
 	//! Check restrictions left by earlier operations. Caller must hold lock.
 	void VerifyCanAddSnapshot() const;
@@ -84,8 +84,8 @@ private:
 	//! Retains one pending delete manifest per partition spec present in 'delete_files'.
 	void AddPendingDeleteManifests(IcebergAddSnapshot &add_snapshot, partitioned_manifest_entry_map_t &&delete_files);
 	//! Called with lock held, since MERGE action pipelines may finalize concurrently.
-	void AddSnapshotUpdate(unique_ptr<IcebergAddSnapshot> add_snapshot, IcebergManifestDeletes &&altered_manifests,
-	                       bool merge_action);
+	void AddSnapshotUpdate(ClientContext &context, unique_ptr<IcebergAddSnapshot> add_snapshot,
+	                       IcebergManifestDeletes &&altered_manifests, bool merge_action);
 
 	//! Query IDs distinguish MERGE executions within the same transaction.
 	optional<transaction_t> merge_query_id;

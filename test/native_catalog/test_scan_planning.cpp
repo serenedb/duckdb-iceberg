@@ -12,7 +12,7 @@
 #include "duckdb/planner/expression/bound_reference_expression.hpp"
 #include "duckdb/planner/filter/table_filter_functions.hpp"
 #include "duckdb/storage/table/row_group_order_options.hpp"
-#include "duckdb/transaction/meta_transaction.hpp"
+#include "duckdb/transaction/transaction_context.hpp"
 #include "catalog/rest/api/iceberg_expression.hpp"
 #include "catalog/rest/catalog_entry/table/iceberg_table_schema_version.hpp"
 #include "core/deletes/iceberg_deletion_vector.hpp"
@@ -149,7 +149,7 @@ struct PlanningTest {
 	unique_ptr<FunctionData> Bind() {
 		Query(connection, "BEGIN");
 		auto &context = *connection.context;
-		MetaTransaction::Get(context).SetActiveQuery(DatabaseManager::Get(context).GetNewQueryNumber());
+		context.transaction.SetActiveQuery(DatabaseManager::Get(context).GetNewQueryNumber());
 		EntryLookupInfo lookup(CatalogType::TABLE_ENTRY,
 		                       QualifiedName(Identifier("lake"), Identifier("default"), Identifier("t")));
 		auto &entry = Catalog::GetEntry(context, lookup).Cast<IcebergTableSchemaVersion>();
@@ -586,7 +586,7 @@ TEST_CASE("Iceberg delete loads retain owned file scope in their cache identity"
 		order = {3, 1, 3};
 	}
 	Query(test.connection, "BEGIN");
-	MetaTransaction::Get(context).SetActiveQuery(DatabaseManager::Get(context).GetNewQueryNumber());
+	context.transaction.SetActiveQuery(DatabaseManager::Get(context).GetNewQueryNumber());
 	for (auto index : order) {
 		auto plan = state.ProcessDeletes(execution, data_path, {descriptors[index]});
 		REQUIRE(plan.positional_deletes);

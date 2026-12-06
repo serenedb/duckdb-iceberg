@@ -104,7 +104,7 @@ unique_ptr<GlobalSinkState> IcebergDelete::GetGlobalSinkState(ClientContext &con
 	if (merge_delete_action_index.IsValid()) {
 		auto &transaction = IcebergTransaction::Get(context, table.catalog);
 		auto &transaction_data = table.table_info.GetOrCreateTransactionData(transaction);
-		result->merge_deletes = transaction_data.GetMergeDeleteCollector(merge_delete_action_count);
+		result->merge_deletes = transaction_data.GetMergeDeleteCollector(context, merge_delete_action_count);
 	}
 	return std::move(result);
 }
