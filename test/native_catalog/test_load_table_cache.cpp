@@ -54,7 +54,7 @@ struct LoadTableCacheTest {
 
 	~LoadTableCacheTest() {
 		connection.Query("ROLLBACK");
-		TestLocalFileSystem().RemoveDirectory(root, nullptr);
+		TestLocalFileSystem().RemoveDirectory(database.instance->GetContext(), root);
 	}
 
 	template <typename... ARGS>
@@ -669,14 +669,14 @@ public:
 	bool CanHandleFile(const string &file) override {
 		return std::filesystem::path(file) == std::filesystem::path(path);
 	}
-	optional<FileMetadata> GetStatsIfExists(const OpenFileInfo &file, optional_ptr<FileOpener> opener) override {
+	optional<FileMetadata> GetStatsIfExists(Context &context, const OpenFileInfo &file) override {
 		stat_calls++;
 		if (action) {
 			auto run = std::move(action);
 			action = nullptr;
 			run();
 		}
-		return LocalFileSystem::GetStatsIfExists(file, opener);
+		return LocalFileSystem::GetStatsIfExists(context, file);
 	}
 
 	idx_t stat_calls = 0;
@@ -691,6 +691,7 @@ TEST_CASE("Physical orphan cleanup deletes only the unreferenced aged file, once
 	test.Query("COMMIT");
 	test.Query("SELECT status FROM iceberg_test_catalog_request('DELETE', '/__test/response', NULL)");
 	auto &fs = TestLocalFileSystem();
+	auto &fs_context = test.database.instance->GetContext();
 	auto live = fs.ExpandPath(test.Query("SELECT file_path FROM iceberg_metadata(lake.default.t) WHERE content='DATA'")
 	                              ->Collection()
 	                              .GetValue(0, 0)
@@ -720,7 +721,7 @@ TEST_CASE("Physical orphan cleanup deletes only the unreferenced aged file, once
 		struct utimbuf times = {seconds, seconds};
 		REQUIRE(utime(orphan.c_str(), &times) == 0);
 #endif
-		auto stats = fs.GetStatsIfExists(OpenFileInfo(orphan), nullptr);
+		auto stats = fs.GetStatsIfExists(fs_context, OpenFileInfo(orphan));
 		REQUIRE(stats.has_value());
 		auto preview = test.Query("SELECT error_code, len(orphan_file_locations) "
 		                          "FROM iceberg_remove_orphan_files('lake.default.t', dry_run => true, "
@@ -767,7 +768,7 @@ TEST_CASE("Physical orphan cleanup deletes only the unreferenced aged file, once
 	if (!expected_error.empty()) {
 		REQUIRE(result->HasError());
 		REQUIRE_THAT(result->GetError(), Catch::Matchers::Contains(expected_error));
-		REQUIRE(fs.FileExists(orphan, nullptr));
+		REQUIRE(fs.FileExists(fs_context, orphan));
 		return;
 	}
 	REQUIRE_FALSE(result->HasError());
@@ -775,14 +776,14 @@ TEST_CASE("Physical orphan cleanup deletes only the unreferenced aged file, once
 	if (expected_code != "SUCCESS" || keep_orphan) {
 		REQUIRE(result->Collection().GetValue(1, 0).GetValue<int64_t>() == 0);
 		REQUIRE(result->Collection().GetValue(2, 0).GetValue<int64_t>() == 0);
-		REQUIRE(fs.FileExists(orphan, nullptr));
+		REQUIRE(fs.FileExists(fs_context, orphan));
 		return;
 	}
 	REQUIRE(result->Collection().GetValue(1, 0).GetValue<int64_t>() == 1);
 	REQUIRE(result->Collection().GetValue(2, 0).GetValue<int64_t>() == 0);
-	REQUIRE_FALSE(fs.FileExists(orphan, nullptr));
+	REQUIRE_FALSE(fs.FileExists(fs_context, orphan));
 	REQUIRE(test.Query(cleanup)->Collection().GetValue(1, 0).GetValue<int64_t>() == 0);
-	REQUIRE(fs.FileExists(live, nullptr));
+	REQUIRE(fs.FileExists(fs_context, live));
 	auto rows = test.Query("SELECT id FROM lake.default.t ORDER BY id");
 	REQUIRE(rows->Collection().Count() == (committed ? 2 : 1));
 	REQUIRE(rows->Collection().GetValue(0, 0).GetValue<int32_t>() == 1);
@@ -798,6 +799,7 @@ TEST_CASE("An unreadable retained manifest prevents orphan deletion", "[iceberg_
 	test.Query("BEGIN");
 	auto paths = test.Query("SELECT manifest_path, file_path FROM iceberg_metadata(lake.default.t)");
 	auto &fs = TestLocalFileSystem();
+	auto &fs_context = test.database.instance->GetContext();
 	auto manifest = fs.ExpandPath(paths->Collection().GetValue(0, 0).ToString());
 	auto live = fs.ExpandPath(paths->Collection().GetValue(1, 0).ToString());
 	auto orphan = (std::filesystem::path(live).parent_path() / "unreferenced.parquet").string();
@@ -812,14 +814,14 @@ TEST_CASE("An unreadable retained manifest prevents orphan deletion", "[iceberg_
 	auto failed = test.connection.Query(cleanup);
 	REQUIRE(failed->HasError());
 	CHECK_THAT(failed->GetError(), Catch::Matchers::Contains(std::filesystem::path(manifest).filename().string()));
-	CHECK(fs.FileExists(live, nullptr));
-	CHECK(fs.FileExists(orphan, nullptr));
+	CHECK(fs.FileExists(fs_context, live));
+	CHECK(fs.FileExists(fs_context, orphan));
 
 	std::filesystem::rename(manifest + ".unavailable", manifest);
 	auto retry = test.Query(cleanup);
 	CHECK(retry->Collection().GetValue(0, 0).ToString() == "SUCCESS");
 	CHECK(retry->Collection().GetValue(1, 0).GetValue<int64_t>() == 1);
-	CHECK_FALSE(fs.FileExists(orphan, nullptr));
+	CHECK_FALSE(fs.FileExists(fs_context, orphan));
 	CHECK(test.Query("SELECT id FROM lake.default.t")->Collection().GetValue(0, 0).GetValue<int32_t>() == 1);
 }
 

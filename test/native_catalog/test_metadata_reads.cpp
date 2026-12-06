@@ -169,7 +169,8 @@ struct MetadataReadTest {
 
 	static string Fixture(const string &path) {
 		auto &fs = TestLocalFileSystem();
-		BoundFileSystem bound_fs(fs, nullptr);
+		DuckDB fs_database(nullptr);
+		BoundFileSystem bound_fs(fs, fs_database.instance->GetContext());
 		return IcebergUtils::FileToString(
 		    fs.JoinPath(FileSystem::GetWorkingDirectory(), "data/persistent/iceberg", path), bound_fs);
 	}

@@ -2,7 +2,8 @@
 #include "duckdb.hpp"
 #include "duckdb_static_extension.h"
 #include "duckdb/common/case_insensitive_map.hpp"
-#include "duckdb/common/file_opener.hpp"
+#include "duckdb/common/file_lookup_info.hpp"
+#include "duckdb/main/context.hpp"
 #include "duckdb/common/local_file_system.hpp"
 #include "duckdb/common/multi_file/multi_file_list.hpp"
 #include "duckdb/common/virtual_file_system.hpp"
@@ -62,19 +63,18 @@ protected:
 	bool SupportsOpenFileExtended() const override {
 		return true;
 	}
-	unique_ptr<FileHandle> OpenFileExtended(const OpenFileInfo &file, FileOpenFlags flags,
-	                                        optional_ptr<FileOpener> opener) override {
-		Record(file, false, opener);
-		return LocalFileSystem::OpenFile(file.path, flags, opener);
+	unique_ptr<FileHandle> OpenFileExtended(Context &context, const OpenFileInfo &file, FileOpenFlags flags) override {
+		Record(file, false, context);
+		return LocalFileSystem::OpenFile(context, file.path, flags);
 	}
-	unique_ptr<MultiFileList> GlobFilesExtended(const string &path, const FileGlobInput &input,
-	                                            optional_ptr<FileOpener> opener) override {
-		Record(OpenFileInfo(path), true, opener);
-		return LocalFileSystem::GlobFilesExtended(path, input, opener);
+	unique_ptr<MultiFileList> GlobFilesExtended(Context &context, const string &path,
+	                                            const FileGlobInput &input) override {
+		Record(OpenFileInfo(path), true, context);
+		return LocalFileSystem::GlobFilesExtended(context, path, input);
 	}
 
 private:
-	void Record(const OpenFileInfo &file, bool listing, optional_ptr<FileOpener> opener) {
+	void Record(const OpenFileInfo &file, bool listing, Context &context) {
 		string secret_name;
 		auto has_credentials = file.extended_info && file.extended_info->TryGetSecretName(secret_name);
 		// Record failed secret lookups as well as successful reads.
@@ -84,14 +84,8 @@ private:
 			index = reads.size();
 			reads.push_back(RecordedRead {file.path, listing, has_credentials, string()});
 		}
-		if (!opener) {
-			if (has_credentials) {
-				throw InvalidConfigurationException("The named secret for '%s' requires a file opener", file.path);
-			}
-			return;
-		}
-		FileOpenerInfo info(file);
-		KeyValueSecretReader reader(*opener, &info, "s3");
+		FileLookupInfo info(file);
+		KeyValueSecretReader reader(context, &info, "s3");
 		Value key_id;
 		if (reader.TryGetSecretKey("key_id", key_id)) {
 			lock_guard<mutex> guard(lock);
