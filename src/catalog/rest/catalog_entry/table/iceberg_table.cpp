@@ -992,10 +992,10 @@ IcebergTableMetadata IcebergTable::CreateMetadataFromLog(ClientContext &context,
 		    GetTableKey(), Timestamp::ToString(timestamp));
 	}
 
-	auto fs = make_shared_ptr<CachingFileSystemWrapper>(FileSystem::GetFileSystem(context), *context.db);
+	auto &fs = FileSystem::GetFileSystem(context);
 	auto metadata_file =
 	    IcebergFileCredentialsCallback::GetFileInfo(context, *this, log[log_item_index.GetIndex()].metadata_file);
-	auto parsed_metadata = IcebergTableMetadata::Parse(metadata_file, *fs, "");
+	auto parsed_metadata = IcebergTableMetadata::Parse(metadata_file, fs, "");
 
 	return IcebergTableMetadata::FromTableMetadata(parsed_metadata);
 }
@@ -1127,9 +1127,8 @@ IcebergLoadTableResponse::GetMetadata(ClientContext &context, const IcebergTable
 	if (metadata_file) {
 		try {
 			auto &fs = FileSystem::GetFileSystem(context);
-			auto caching_fs = make_shared_ptr<CachingFileSystemWrapper>(fs, *context.db);
-			file_metadata = make_uniq<rest_api_objects::TableMetadata>(
-			    IcebergTableMetadata::Parse(*metadata_file, *caching_fs, "none"));
+			file_metadata =
+			    make_uniq<rest_api_objects::TableMetadata>(IcebergTableMetadata::Parse(*metadata_file, fs, "none"));
 		} catch (std::exception &ex) {
 			handle_file_error(ex);
 		}

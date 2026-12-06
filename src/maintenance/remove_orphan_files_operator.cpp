@@ -273,8 +273,8 @@ const char *ReferencedFileCollector::CollectFromMetadataFile(const string &path,
 	if (local && !fs.GetStatsIfExists(file)) {
 		return MISSING_METADATA_LOCATION;
 	}
-	auto contents =
-	    IcebergTableMetadata::Parse(file, fs, StringUtil::EndsWith(path, ".metadata.json.gz") ? "gzip" : "none");
+	auto contents = IcebergTableMetadata::Parse(
+	    file, fs, StringUtil::EndsWith(path, ".metadata.json.gz") ? "gzip" : "none", CachingMode::NO_CACHING);
 	// Each LoadTable response must agree with its own metadata file.
 	if (!CatalogMatchesMetadataFile(catalog, contents)) {
 		throw TransactionException("%s: metadata file and catalog describe different table versions",

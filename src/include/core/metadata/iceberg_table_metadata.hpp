@@ -102,7 +102,8 @@ public:
 public:
 	//! Opens `file` with its extended information, such as its named secret
 	static rest_api_objects::TableMetadata Parse(const OpenFileInfo &file, FileSystem &fs,
-	                                             const string &metadata_compression_codec);
+	                                             const string &metadata_compression_codec,
+	                                             CachingMode caching_mode = CachingMode::CACHE_REMOTE_ONLY);
 	static IcebergTableMetadata FromTableMetadata(const rest_api_objects::TableMetadata &table_metadata);
 	IcebergTableMetadata Copy() const;
 	static string GetMetaDataPath(ClientContext &context, const string &path, FileSystem &fs,

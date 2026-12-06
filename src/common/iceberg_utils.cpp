@@ -114,7 +114,7 @@ idx_t IcebergUtils::CountOccurrences(const string &input, const string &to_find)
 	return count;
 }
 
-string IcebergUtils::FileToString(const OpenFileInfo &file, FileSystem &fs) {
+string IcebergUtils::FileToString(const OpenFileInfo &file, FileSystem &fs, CachingMode caching_mode) {
 	// This function is used to read table metadata files (e.g., metadata.json).
 	//
 	// We intentionally avoid calling GetFileSize() to pre-allocate the result buffer because
@@ -142,7 +142,9 @@ string IcebergUtils::FileToString(const OpenFileInfo &file, FileSystem &fs) {
 	    open_options.find("force_full_download") == open_options.end()) {
 		open_options["force_full_download"] = Value::BOOLEAN(true);
 	}
-	auto handle = fs.OpenFile(to_open, FileFlags::FILE_FLAGS_READ);
+	FileOpenFlags flags(FileFlags::FILE_FLAGS_READ);
+	flags.SetCachingMode(caching_mode);
+	auto handle = fs.OpenFile(to_open, flags);
 	string result;
 	idx_t capacity = 32768;
 	idx_t size = 0;
@@ -343,9 +345,8 @@ IcebergResolvedMetadata IcebergUtils::ResolveTableMetadata(ClientContext &contex
 
 	auto table_location = GetStorageLocation(context, input);
 	auto &fs = FileSystem::GetFileSystem(context);
-	auto caching_fs = make_shared_ptr<CachingFileSystemWrapper>(fs, *context.db);
 	auto metadata_path = IcebergTableMetadata::GetMetaDataPath(context, table_location, fs, options);
-	auto table_metadata = IcebergTableMetadata::Parse(metadata_path, *caching_fs, options.metadata_compression_codec);
+	auto table_metadata = IcebergTableMetadata::Parse(metadata_path, fs, options.metadata_compression_codec);
 	auto metadata =
 	    make_shared_ptr<const IcebergTableMetadata>(IcebergTableMetadata::FromTableMetadata(table_metadata));
 	if (table_location == metadata_path) {
@@ -369,9 +370,9 @@ string IcebergResolvedMetadata::ResolveStatisticsPath(const string &path, const 
 }
 
 // Function to decompress a gz file content string
-string IcebergUtils::GzFileToString(const OpenFileInfo &file, FileSystem &fs) {
+string IcebergUtils::GzFileToString(const OpenFileInfo &file, FileSystem &fs, CachingMode caching_mode) {
 	// Initialize zlib variables
-	string gzipped_string = FileToString(file, fs);
+	string gzipped_string = FileToString(file, fs, caching_mode);
 	return GZipFileSystem::UncompressGZIPString(gzipped_string);
 }
 

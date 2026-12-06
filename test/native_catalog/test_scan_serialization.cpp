@@ -15,7 +15,7 @@ using namespace duckdb;
 
 namespace {
 
-FileSystem &TestLocalFileSystem() {
+LocalFileSystem &TestLocalFileSystem() {
 	static LocalFileSystem fs;
 	return fs;
 }
@@ -49,7 +49,7 @@ struct ScanSerializationTest {
 
 	~ScanSerializationTest() {
 		connection.Query("ROLLBACK");
-		TestLocalFileSystem().RemoveDirectory(root);
+		TestLocalFileSystem().RemoveDirectory(root, nullptr);
 	}
 
 	void StartQuery() {

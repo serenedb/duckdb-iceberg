@@ -21,7 +21,7 @@ using namespace duckdb;
 
 namespace {
 
-FileSystem &TestLocalFileSystem() {
+LocalFileSystem &TestLocalFileSystem() {
 	static LocalFileSystem fs;
 	return fs;
 }
@@ -71,7 +71,7 @@ struct ReplacementTest {
 
 	~ReplacementTest() {
 		connection.Query("ROLLBACK");
-		TestLocalFileSystem().RemoveDirectory(root);
+		TestLocalFileSystem().RemoveDirectory(root, nullptr);
 	}
 
 	IcebergCatalog &Catalog() {
