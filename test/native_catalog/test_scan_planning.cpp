@@ -122,7 +122,7 @@ IcebergTableFilters Filters(ClientContext &context, const LogicalType &schema, c
 	auto filters = IcebergRowFilter::TableFilters(context, *expression, columns, always_false);
 	REQUIRE_FALSE(always_false);
 	IcebergTableFilters result;
-	for (auto &entry : filters) {
+	for (auto &entry : filters.ColumnFilters()) {
 		result.PushFilter(columns[entry.GetIndex().GetIndex()],
 		                  ExpressionFilter::GetExpressionFilter(entry.Filter(), "planning test").Copy());
 	}
