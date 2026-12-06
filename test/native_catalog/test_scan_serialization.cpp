@@ -1,6 +1,7 @@
 #define CATCH_CONFIG_RUNNER
 #include "catch.hpp"
 #include "duckdb.hpp"
+#include "duckdb/common/local_file_system.hpp"
 #include "duckdb/common/serializer/binary_deserializer.hpp"
 #include "duckdb/common/serializer/binary_serializer.hpp"
 #include "duckdb/common/serializer/memory_stream.hpp"
@@ -13,6 +14,11 @@
 using namespace duckdb;
 
 namespace {
+
+FileSystem &TestLocalFileSystem() {
+	static LocalFileSystem fs;
+	return fs;
+}
 
 void Query(Connection &connection, const string &sql) {
 	auto result = connection.Query(sql);
@@ -28,8 +34,8 @@ struct BoundScan {
 
 struct ScanSerializationTest {
 	ScanSerializationTest()
-	    : root(FileSystem::CreateLocal()->JoinPath(FileSystem::GetWorkingDirectory(), "duckdb_unittest_tempdir",
-	                                               "scan-api-" + UUID::ToString(UUID::GenerateRandomUUID()))),
+	    : root(TestLocalFileSystem().JoinPath(FileSystem::GetWorkingDirectory(), "duckdb_unittest_tempdir",
+	                                          "scan-api-" + UUID::ToString(UUID::GenerateRandomUUID()))),
 	      database(nullptr), connection(database) {
 		Query(connection, "CALL iceberg_test_catalog_init('" + root + "')");
 		Query(connection, "ATTACH '' AS lake (TYPE ICEBERG, URI 'http://iceberg-mock.invalid', "
@@ -43,7 +49,7 @@ struct ScanSerializationTest {
 
 	~ScanSerializationTest() {
 		connection.Query("ROLLBACK");
-		FileSystem::CreateLocal()->RemoveDirectory(root);
+		TestLocalFileSystem().RemoveDirectory(root);
 	}
 
 	void StartQuery() {

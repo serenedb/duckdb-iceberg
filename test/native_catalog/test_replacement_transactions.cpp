@@ -3,6 +3,7 @@
 #include "duckdb.hpp"
 // Catch includes Windows headers, whose DELETE macro conflicts with Iceberg's enums.
 #include "duckdb/common/windows_undefs.hpp"
+#include "duckdb/common/local_file_system.hpp"
 #include "duckdb/common/types/uuid.hpp"
 #include "duckdb/common/types/timestamp.hpp"
 #include "catalog/rest/catalog_entry/table/iceberg_table.hpp"
@@ -19,6 +20,11 @@
 using namespace duckdb;
 
 namespace {
+
+FileSystem &TestLocalFileSystem() {
+	static LocalFileSystem fs;
+	return fs;
+}
 
 unique_ptr<QueryResult> Query(Connection &connection, const string &sql) {
 	auto result = connection.Query(sql);
@@ -45,8 +51,8 @@ void CheckRows(Connection &connection, const vector<int32_t> &expected, const st
 
 struct ReplacementTest {
 	explicit ReplacementTest(int version = 2, bool populated = true)
-	    : root(FileSystem::CreateLocal()->JoinPath(FileSystem::GetWorkingDirectory(), "duckdb_unittest_tempdir",
-	                                               "replacement-api-" + UUID::ToString(UUID::GenerateRandomUUID()))),
+	    : root(TestLocalFileSystem().JoinPath(FileSystem::GetWorkingDirectory(), "duckdb_unittest_tempdir",
+	                                          "replacement-api-" + UUID::ToString(UUID::GenerateRandomUUID()))),
 	      database(nullptr), connection(database) {
 		Query(connection, "CALL iceberg_test_catalog_init('" + root + "')");
 		Query(connection, "ATTACH '' AS lake (TYPE ICEBERG, URI 'http://iceberg-mock.invalid', "
@@ -65,7 +71,7 @@ struct ReplacementTest {
 
 	~ReplacementTest() {
 		connection.Query("ROLLBACK");
-		FileSystem::CreateLocal()->RemoveDirectory(root);
+		TestLocalFileSystem().RemoveDirectory(root);
 	}
 
 	IcebergCatalog &Catalog() {

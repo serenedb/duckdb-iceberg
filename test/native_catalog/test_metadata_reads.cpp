@@ -4,6 +4,7 @@
 #include "core/metadata/iceberg_table_metadata.hpp"
 #include "core/metadata/manifest/iceberg_manifest_list.hpp"
 #include "duckdb/common/exception/http_exception.hpp"
+#include "duckdb/common/local_file_system.hpp"
 #include "duckdb/common/open_file_info.hpp"
 #include "duckdb/main/client_context.hpp"
 #include "duckdb/main/database.hpp"
@@ -15,6 +16,11 @@ using namespace duckdb;
 namespace {
 
 static constexpr const char *ORIGIN = "http://iceberg-metadata.invalid";
+
+FileSystem &TestLocalFileSystem() {
+	static LocalFileSystem fs;
+	return fs;
+}
 
 struct MetadataRequest {
 	RequestType type;
@@ -164,9 +170,9 @@ struct MetadataReadTest {
 	}
 
 	static string Fixture(const string &path) {
-		auto fs = FileSystem::CreateLocal();
+		auto &fs = TestLocalFileSystem();
 		return IcebergUtils::FileToString(
-		    fs->JoinPath(FileSystem::GetWorkingDirectory(), "data/persistent/iceberg", path), *fs);
+		    fs.JoinPath(FileSystem::GetWorkingDirectory(), "data/persistent/iceberg", path), fs);
 	}
 
 	shared_ptr<MetadataHTTPState> state;
