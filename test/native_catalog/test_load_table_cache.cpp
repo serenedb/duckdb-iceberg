@@ -299,8 +299,7 @@ TEST_CASE("Staleness reads and table copies share metadata until a writer detach
 	auto &table = test.Table();
 	auto parsed = table.GetMetadataOwner();
 	auto copy = table.Copy();
-	auto &transaction = IcebergTransaction::Get(*test.connection.context, test.Catalog());
-	auto transaction_copy = table.Copy(transaction);
+	auto transaction_copy = table.Copy(*test.connection.context);
 	REQUIRE(copy.GetMetadataOwner() == parsed);
 	REQUIRE(transaction_copy.GetMetadataOwner() == parsed);
 
@@ -458,8 +457,7 @@ TEST_CASE("Historical transaction metadata has its own owner outside the head ca
 	future.metadata_log.clear();
 	future.metadata_log.emplace_back(path, timestamp_ms_t(start.value - 1));
 	future.table_properties["owner-test"] = "future";
-	auto &transaction = IcebergTransaction::Get(*test.connection.context, test.Catalog());
-	auto reconstructed = future_table.Copy(transaction);
+	auto reconstructed = future_table.Copy(*test.connection.context);
 	REQUIRE(reconstructed.GetMetadataOwner() != head);
 	REQUIRE(reconstructed.GetMetadataOwner() != future_table.GetMetadataOwner());
 	REQUIRE(reconstructed.GetMetadata().GetTableProperty("owner-test") == "historical");

@@ -23,7 +23,7 @@ class IcebergMergeDeleteCollector;
 
 struct IcebergTransactionData {
 public:
-	IcebergTransactionData(ClientContext &context, IcebergTransaction &transaction, const IcebergTable &table_info);
+	IcebergTransactionData(IcebergTransaction &transaction, const IcebergTable &table_info);
 
 public:
 	int64_t GetCommitRetryCount() const;
@@ -41,17 +41,19 @@ public:
 	//! Check restrictions left by earlier operations. Caller must hold lock.
 	void VerifyCanAddSnapshot() const;
 
-	void AddSnapshot(IcebergSnapshotOperationType operation, vector<IcebergManifestEntry> &&data_files,
-	                 IcebergManifestDeletes &&altered_manifests, bool merge_action = false);
-	void AddDeleteSnapshot(partitioned_manifest_entry_map_t &&delete_files, IcebergManifestDeletes &&altered_manifests,
-	                       bool merge_action = false);
-	void AddUpdateSnapshot(partitioned_manifest_entry_map_t &&delete_files, vector<IcebergManifestEntry> &&data_files,
+	void AddSnapshot(ClientContext &context, IcebergSnapshotOperationType operation,
+	                 vector<IcebergManifestEntry> &&data_files, IcebergManifestDeletes &&altered_manifests,
+	                 bool merge_action = false);
+	void AddDeleteSnapshot(ClientContext &context, partitioned_manifest_entry_map_t &&delete_files,
 	                       IcebergManifestDeletes &&altered_manifests, bool merge_action = false);
+	void AddUpdateSnapshot(ClientContext &context, partitioned_manifest_entry_map_t &&delete_files,
+	                       vector<IcebergManifestEntry> &&data_files, IcebergManifestDeletes &&altered_manifests,
+	                       bool merge_action = false);
 	//! INSERT OVERWRITE: one snapshot that removes 'replaced_files' and adds 'data_files', a DELETE without data
 	//! files. 'replace_partitions' marks the snapshot of a dynamic overwrite. 'manifest_list' is the manifest list of
 	//! the table's snapshot, which the caller read to find the replaced files: it is not read again.
-	void AddOverwriteSnapshot(vector<IcebergManifestEntry> &&data_files, IcebergManifestDeletes &&replaced_files,
-	                          bool replace_partitions,
+	void AddOverwriteSnapshot(ClientContext &context, vector<IcebergManifestEntry> &&data_files,
+	                          IcebergManifestDeletes &&replaced_files, bool replace_partitions,
 	                          optional_ptr<const vector<IcebergManifestListEntry>> manifest_list);
 	// add a schema update for a table
 	void TableAddSchema(int32_t schema_id);
@@ -76,7 +78,8 @@ public:
 
 private:
 	//! 'manifest_list': the manifest list of the table's snapshot, when the caller has read it
-	void CacheExistingManifestList(lock_guard<mutex> &guard, const IcebergTableMetadata &metadata,
+	void CacheExistingManifestList(ClientContext &context, lock_guard<mutex> &guard,
+	                               const IcebergTableMetadata &metadata,
 	                               optional_ptr<const vector<IcebergManifestListEntry>> manifest_list = nullptr);
 	//! Retains one pending delete manifest per partition spec present in 'delete_files'.
 	void AddPendingDeleteManifests(IcebergAddSnapshot &add_snapshot, partitioned_manifest_entry_map_t &&delete_files);
@@ -103,7 +106,6 @@ public:
 	optional<int64_t> initial_snapshot_id;
 	bool replaces_table = false;
 
-	ClientContext &context;
 	IcebergTransaction &transaction;
 	const IcebergTable &table_info;
 	//! Transaction-wide invalidated file paths, tagged with the alter that first invalidated them
