@@ -7,9 +7,6 @@ require-env CATALOG_TEST_CONFIG_SETUP
 include test/sql/init_requires
 
 statement ok
-SET active_grammar_extensions = ['iceberg_insert_overwrite'];
-
-statement ok
 DROP TABLE IF EXISTS my_datalake.default.overwrite_errors;
 
 statement ok
@@ -368,12 +365,12 @@ CREATE TABLE memory.main.overwrite_errors_local (id INTEGER, p INTEGER);
 statement error
 INSERT OVERWRITE memory.main.overwrite_errors_local VALUES (9, 9);
 ----
-<REGEX>:.*Binder Error: INSERT OVERWRITE is only supported for Iceberg tables.*
+<REGEX>:.*Binder Error: INSERT OVERWRITE is not supported for tables of database "memory".*
 
 statement error
 INSERT OVERWRITE memory.main.overwrite_errors_local PARTITION (p = 1) VALUES (9);
 ----
-<REGEX>:.*Binder Error: INSERT OVERWRITE is only supported for Iceberg tables.*
+<REGEX>:.*Binder Error: INSERT OVERWRITE is not supported for tables of database "memory".*
 
 query I
 SELECT count(*) FROM memory.main.overwrite_errors_local;
@@ -393,7 +390,7 @@ CREATE TRIGGER overwrite_errors_statement AFTER INSERT ON memory.main.overwrite_
 statement error
 INSERT OVERWRITE memory.main.overwrite_errors_trigger VALUES (9);
 ----
-<REGEX>:.*Binder Error: INSERT OVERWRITE is only supported for Iceberg tables.*
+<REGEX>:.*Binder Error: INSERT OVERWRITE is not supported for tables of database "memory".*
 
 statement ok
 DROP TRIGGER overwrite_errors_statement ON memory.main.overwrite_errors_trigger;
@@ -404,7 +401,7 @@ CREATE TRIGGER overwrite_errors_row AFTER INSERT ON memory.main.overwrite_errors
 statement error
 INSERT OVERWRITE memory.main.overwrite_errors_trigger VALUES (9);
 ----
-<REGEX>:.*Binder Error: INSERT OVERWRITE is only supported for Iceberg tables.*
+<REGEX>:.*Binder Error: INSERT OVERWRITE is not supported for tables of database "memory".*
 
 query II
 SELECT (SELECT count(*) FROM memory.main.overwrite_errors_trigger), (SELECT count(*) FROM memory.main.overwrite_errors_trigger_log);
@@ -453,7 +450,7 @@ SELECT count(*) FROM memory.main.overwrite_errors_local;
 ----
 0
 
-# other statements keep working in a WITH clause while the grammar extension is on
+# other statements work in a WITH clause
 query I
 WITH written AS (INSERT INTO memory.main.overwrite_errors_local VALUES (1, 1), (2, 2) RETURNING id)
 SELECT sum(id) FROM written;

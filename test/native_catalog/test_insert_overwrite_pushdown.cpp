@@ -24,6 +24,10 @@ public:
 		return capability == RemoteCapability::IS_REMOTE || capability == RemoteCapability::EXECUTE_QUERY_NODE;
 	}
 
+	bool SupportsInsertOverwrite() const override {
+		return true;
+	}
+
 	unique_ptr<TableRef> RemoteExecute(ClientContext &, unique_ptr<QueryNode> node) override {
 		auto result = make_uniq<ExpressionListRef>();
 		result->alias = "remote_result";
@@ -63,7 +67,6 @@ TEST_CASE("Remote pushdown preserves the overwrite and its partition clause", "[
 		}
 		return result;
 	};
-	query("SET active_grammar_extensions = '[iceberg_insert_overwrite]'::VARCHAR[]");
 	query("ATTACH 'remote' AS dest (TYPE echo_sql)");
 	query("CREATE TABLE dest.t (v INTEGER, p INTEGER)");
 

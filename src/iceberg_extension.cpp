@@ -33,8 +33,8 @@
 #include "common/iceberg_fixed_type.hpp"
 #include "function/copy/iceberg_copy_function.hpp"
 #include "duckdb/planner/planner_extension.hpp"
+#include "planning/iceberg_insert_overwrite_planner.hpp"
 #include "planning/iceberg_planner.hpp"
-#include "grammar/iceberg_insert_overwrite_grammar.hpp"
 
 namespace duckdb {
 
