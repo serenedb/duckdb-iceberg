@@ -1,5 +1,5 @@
 # name: test/sql/local/catalog_test_config_setup/catalog_agnostic/insert/insert_overwrite/insert_overwrite.test
-# description: INSERT OVERWRITE replaces every row of an Iceberg table once its grammar extension is switched on
+# description: INSERT OVERWRITE replaces every row of an Iceberg table
 # group: [insert_overwrite]
 
 require-env CATALOG_TEST_CONFIG_SETUP
@@ -17,21 +17,6 @@ CREATE TABLE my_datalake.default.overwrite_all (id INTEGER, v VARCHAR);
 
 statement ok
 INSERT INTO my_datalake.default.overwrite_all VALUES (1, 'a'), (2, 'b');
-
-# the syntax is off until the grammar extension is switched on
-statement error
-INSERT OVERWRITE my_datalake.default.overwrite_all VALUES (9, 'x');
-----
-<REGEX>:.*Parser Error: syntax error at or near "OVERWRITE".*
-
-query IT
-SELECT id, v FROM my_datalake.default.overwrite_all ORDER BY id;
-----
-1	a
-2	b
-
-statement ok
-SET active_grammar_extensions = ['iceberg_insert_overwrite'];
 
 # INSERT INTO appends as before, whatever the overwrite mode
 statement ok
@@ -220,7 +205,7 @@ SELECT id, v FROM my_datalake.default.overwrite_all ORDER BY id;
 ----
 80	verified
 
-# the engine can copy the statement, or print it and parse it again: it stays an INSERT OVERWRITE
+# the engine can copy the statement, print it and parse it again, or serialize it: it stays an INSERT OVERWRITE
 statement ok
 SET debug_verify_statement = 'copy_statement';
 
@@ -243,14 +228,11 @@ SELECT id, v FROM my_datalake.default.overwrite_all ORDER BY id;
 ----
 82	parsed again
 
-# what it replaces cannot be serialized: the statement fails, it does not run as an INSERT INTO
 statement ok
 SET debug_verify_statement = 'serialize_statement';
 
-statement error
+statement ok
 INSERT OVERWRITE my_datalake.default.overwrite_all VALUES (83, 'serialized');
-----
-<REGEX>:.*Serialization Error: INSERT OVERWRITE cannot be serialized.*
 
 statement ok
 RESET debug_verify_statement;
@@ -258,7 +240,7 @@ RESET debug_verify_statement;
 query IT
 SELECT id, v FROM my_datalake.default.overwrite_all ORDER BY id;
 ----
-82	parsed again
+83	serialized
 
 # a query without rows empties the table
 query I

@@ -8,9 +8,6 @@ require-env ATOMIC_COMMIT_CONFLICT_SUPPORT true
 
 include test/sql/init_requires
 
-statement ok overwriter
-SET active_grammar_extensions = ['iceberg_insert_overwrite'];
-
 statement ok
 DROP TABLE IF EXISTS my_datalake.default.overwrite_conflict;
 

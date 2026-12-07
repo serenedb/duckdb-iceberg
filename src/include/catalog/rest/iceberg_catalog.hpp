@@ -171,6 +171,9 @@ public:
 	bool SupportsTimeTravel() const override {
 		return true;
 	}
+	bool SupportsInsertOverwrite() const override {
+		return true;
+	}
 	void DropSchema(ClientContext &context, DropInfo &info) override;
 	optional_ptr<CatalogEntry> CreateSchema(CatalogTransaction transaction, CreateSchemaInfo &info) override;
 	void ScanSchemas(ClientContext &context, std::function<void(SchemaCatalogEntry &)> callback) override;

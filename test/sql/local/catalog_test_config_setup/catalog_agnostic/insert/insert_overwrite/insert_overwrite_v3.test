@@ -10,9 +10,6 @@ require-env SNAPSHOT_HISTORY_SUPPORT
 
 include test/sql/init_requires
 
-statement ok
-SET active_grammar_extensions = ['iceberg_insert_overwrite'];
-
 # every row of an unpartitioned table
 statement ok
 DROP TABLE IF EXISTS my_datalake.default.overwrite_v3_plain;

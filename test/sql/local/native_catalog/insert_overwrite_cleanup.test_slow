@@ -9,9 +9,6 @@ require-env FILE_CLEANUP_SUPPORT
 include test/sql/init_requires
 
 statement ok
-SET active_grammar_extensions = ['iceberg_insert_overwrite'];
-
-statement ok
 CREATE TABLE my_datalake.default.overwrite_cleanup_many (id INTEGER NOT NULL, p INTEGER) PARTITIONED BY (p);
 
 statement ok
