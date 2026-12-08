@@ -3,6 +3,7 @@
 
 #include "duckdb/common/extension_type_info.hpp"
 #include "duckdb/common/operator/cast_operators.hpp"
+#include "duckdb/common/stack_depth.hpp"
 #include "duckdb/common/string_util.hpp"
 #include "duckdb/function/cast/vector_cast_helpers.hpp"
 #include "duckdb/function/type_constructor.hpp"
@@ -155,6 +156,7 @@ static void ThrowFixedTypeOutsideIceberg(const Identifier &name) {
 
 //! ICEBERG_FIXED is only for Iceberg tables, so reject it in any other catalog.
 void IcebergFixedType::RejectOutsideIceberg(ClientContext &context, LogicalOperator &op) {
+	StackDepth::Check();
 	// EXPLAIN ANALYZE executes the DDL in its child plan.
 	for (auto &child : op.children) {
 		RejectOutsideIceberg(context, *child);

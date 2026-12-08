@@ -8,6 +8,7 @@
 #include "duckdb/logging/logger.hpp"
 #include "duckdb/common/multi_file/multi_file_data.hpp"
 #include "duckdb/common/multi_file/multi_file_states.hpp"
+#include "duckdb/common/stack_depth.hpp"
 #include "duckdb/function/function_binder.hpp"
 #include "duckdb/planner/operator/logical_filter.hpp"
 #include "duckdb/catalog/catalog_entry/scalar_function_catalog_entry.hpp"
@@ -25,6 +26,7 @@
 namespace duckdb {
 
 void IcebergPlannerRoutine::VisitOperator(ClientContext &context, LogicalOperator &op) {
+	StackDepth::Check();
 	if (op.type == LogicalOperatorType::LOGICAL_GET) {
 		VisitScan(op);
 	}

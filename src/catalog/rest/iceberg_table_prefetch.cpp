@@ -5,6 +5,7 @@
 #include "catalog/rest/iceberg_catalog.hpp"
 #include "catalog/rest/transaction/iceberg_transaction.hpp"
 #include "duckdb/catalog/catalog_search_path.hpp"
+#include "duckdb/common/stack_depth.hpp"
 #include "duckdb/main/client_data.hpp"
 #include "duckdb/parser/expression/subquery_expression.hpp"
 #include "duckdb/parser/parsed_data/create_table_info.hpp"
@@ -84,6 +85,7 @@ private:
 	}
 
 	void VisitQueryNode(QueryNode &node) {
+		StackDepth::Check();
 		for (auto &cte : node.cte_map.map) {
 			cte_names.insert(cte.first.GetIdentifierName());
 			if (cte.second && cte.second->query_node) {
@@ -96,6 +98,7 @@ private:
 	}
 
 	void VisitExpression(ParsedExpression &expr) {
+		StackDepth::Check();
 		if (expr.GetExpressionClass() == ExpressionClass::SUBQUERY) {
 			auto &subquery = expr.Cast<SubqueryExpression>().Subquery();
 			if (subquery && subquery->node) {

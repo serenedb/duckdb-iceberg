@@ -3,6 +3,7 @@
 
 #include "duckdb/common/multi_file/multi_file_reader.hpp"
 #include "duckdb/common/numeric_utils.hpp"
+#include "duckdb/common/stack_depth.hpp"
 #include "duckdb/common/types/column/column_data_collection.hpp"
 #include "duckdb/common/vector_operations/vector_operations.hpp"
 #include "duckdb/execution/expression_executor.hpp"
@@ -308,6 +309,7 @@ unique_ptr<LogicalOperator> BindKeepScan(Binder &binder, IcebergTableSchemaVersi
 }
 
 void MaxTableIndex(const LogicalOperator &op, idx_t &result) {
+	StackDepth::Check();
 	for (auto &index : op.GetTableIndex()) {
 		result = MaxValue(result, index.index);
 	}

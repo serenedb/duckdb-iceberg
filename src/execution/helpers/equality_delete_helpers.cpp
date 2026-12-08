@@ -1,6 +1,7 @@
 #include "execution/operator/iceberg_delete.hpp"
 
 #include "duckdb/catalog/catalog_entry/copy_function_catalog_entry.hpp"
+#include "duckdb/common/stack_depth.hpp"
 #include "duckdb/planner/filter/expression_filter.hpp"
 #include "duckdb/planner/expression/bound_comparison_expression.hpp"
 #include "duckdb/common/types/uuid.hpp"
@@ -79,6 +80,7 @@ static bool ExpressionIsEqualityDeleteForm(const Expression &expr) {
 }
 
 static bool PlanContainsPhysicalFilter(PhysicalOperator &plan) {
+	StackDepth::Check();
 	if (plan.type == PhysicalOperatorType::FILTER) {
 		auto &filter = plan.Cast<PhysicalFilter>();
 		//! The DELETE predicate can leave a physical filter behind even when it is a pure equality form

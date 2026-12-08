@@ -11,6 +11,7 @@
 #include "duckdb/catalog/catalog_entry/table_catalog_entry.hpp"
 #include "duckdb/common/case_insensitive_map.hpp"
 #include "duckdb/common/reference_map.hpp"
+#include "duckdb/common/stack_depth.hpp"
 #include "duckdb/execution/expression_executor.hpp"
 #include "duckdb/execution/physical_plan_generator.hpp"
 #include "duckdb/main/client_context.hpp"
@@ -283,6 +284,7 @@ void PreBindInsertOverwrite(PlannerExtensionInput &input, SQLStatement &statemen
 }
 
 void FindInserts(unique_ptr<LogicalOperator> &op, vector<reference<unique_ptr<LogicalOperator>>> &inserts) {
+	StackDepth::Check();
 	if (op->type == LogicalOperatorType::LOGICAL_INSERT) {
 		inserts.push_back(op);
 	}

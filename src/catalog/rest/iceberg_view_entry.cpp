@@ -1,5 +1,6 @@
 #include "catalog/rest/iceberg_view_entry.hpp"
 #include "duckdb/common/exception/binder_exception.hpp"
+#include "duckdb/common/stack_depth.hpp"
 #include "duckdb/parser/parsed_data/create_view_info.hpp"
 #include "duckdb/main/query_result.hpp"
 #include "duckdb/parser/expression/star_expression.hpp"
@@ -45,6 +46,7 @@ bool NamesTableWithoutNamespace(QueryNode &node, identifier_set_t ctes);
 
 //! Whether a subquery in the expression names a table without its namespace
 bool ExpressionNamesTableWithoutNamespace(ParsedExpression &expr, const identifier_set_t &ctes) {
+	StackDepth::Check();
 	if (expr.GetExpressionClass() == ExpressionClass::SUBQUERY &&
 	    NamesTableWithoutNamespace(*expr.Cast<SubqueryExpression>().SubqueryMutable()->node, ctes)) {
 		return true;
@@ -57,6 +59,7 @@ bool ExpressionNamesTableWithoutNamespace(ParsedExpression &expr, const identifi
 
 //! Whether the FROM clause names a table without its namespace
 bool RefNamesTableWithoutNamespace(TableRef &ref, const identifier_set_t &ctes) {
+	StackDepth::Check();
 	switch (ref.type) {
 	case TableReferenceType::BASE_TABLE: {
 		auto &table_name = ref.Cast<BaseTableRef>().GetQualifiedName();
@@ -101,6 +104,7 @@ bool RefNamesTableWithoutNamespace(TableRef &ref, const identifier_set_t &ctes) 
 
 //! Whether the query names a table without its namespace, given the CTE names in scope
 bool NamesTableWithoutNamespace(QueryNode &node, identifier_set_t ctes) {
+	StackDepth::Check();
 	// a CTE is visible after its definition, not in its own body or in the ones before it
 	for (auto &cte : node.cte_map.map) {
 		if (cte.second->query_node && NamesTableWithoutNamespace(*cte.second->query_node, ctes)) {
@@ -147,6 +151,7 @@ bool NamesTableWithoutNamespace(QueryNode &node, identifier_set_t ctes) {
 
 //! Whether the query's output columns come from *
 bool OutputExpandsStar(QueryNode &node) {
+	StackDepth::Check();
 	switch (node.type) {
 	case QueryNodeType::SELECT_NODE: {
 		bool found = false;
