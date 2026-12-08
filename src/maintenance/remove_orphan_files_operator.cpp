@@ -377,8 +377,8 @@ shared_ptr<IcebergSchemaEntry> ResolveDottedOrphanSchema(ClientContext &context,
 }
 
 RemoveOrphanFilesResult ExecuteRemoveOrphanFiles(ClientContext &context, const RemoveOrphanFilesPlanInput &input) {
-	if (!input.dry_run && !context.transaction.IsAutoCommit()) {
-		throw TransactionException("%s: physical file deletion requires autocommit", REMOVE_ORPHAN_FILES_NAME);
+	if (!input.dry_run) {
+		context.PreventInTransactionBlock(REMOVE_ORPHAN_FILES_NAME);
 	}
 	const auto default_cutoff = timestamp_t(Timestamp::GetCurrentTimestamp().value - DEFAULT_RETENTION_MICROS);
 	const auto older_than = input.older_than.value_or(default_cutoff);

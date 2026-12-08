@@ -61,7 +61,7 @@ SUCCESS
 statement error
 SELECT * FROM iceberg_remove_orphan_files('my_datalake.default.orphan_reused_path');
 ----
-requires autocommit
+iceberg_remove_orphan_files cannot run inside a transaction block
 
 statement ok
 ROLLBACK;
