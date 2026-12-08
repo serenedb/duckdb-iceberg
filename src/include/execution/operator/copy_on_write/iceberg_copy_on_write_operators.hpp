@@ -15,7 +15,7 @@
 namespace duckdb {
 
 class DynamicTableFilterSet;
-class IcebergMultiFileList;
+struct IcebergMultiFileList;
 struct IcebergTable;
 class IcebergCopyOnWriteMergeRows;
 

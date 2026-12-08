@@ -318,7 +318,7 @@ OrphanPathNormalizer::OrphanPathNormalizer(ClientContext &context_p, const strin
 	if (s3_scan_scheme) {
 		auto &catalog = Catalog::GetSystemCatalog(context);
 		if (caller && catalog.GetCatalogVersion(*caller) != catalog.GetCatalogVersion(context)) {
-			caller_catalog = CatalogTransaction::GetSystemCatalogTransaction(*caller);
+			caller_catalog.emplace(CatalogTransaction::GetSystemCatalogTransaction(*caller));
 			// Shared secret storage reads the catalog snapshot. Connection and transaction secrets
 			// come from the context: use the same cloned and vended credentials for both lookups.
 			caller_catalog->context = &context;
