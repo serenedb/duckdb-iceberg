@@ -743,9 +743,6 @@ TEST_CASE("Iceberg deletion vectors keep exactly the rows they do not delete", "
 
 TEST_CASE("Iceberg delete candidate buckets preserve paths partitions and conservative fallbacks",
           "[iceberg_planning]") {
-	DuckDB database(nullptr);
-	Connection connection(database);
-	auto &context = *connection.context;
 	auto spec = PartitionSpec();
 	vector<IcebergManifestEntry> entries;
 	entries.push_back(DeleteEntry(0, Value::DOUBLE(1), "original.parquet"));
@@ -784,7 +781,7 @@ TEST_CASE("Iceberg delete candidate buckets preserve paths partitions and conser
 	entries.push_back(DeleteEntry(18, Value::DOUBLE(1)));
 	SetFilePathBounds(entries.back().data_file, "other.parquet", nullopt);
 	entries.back().data_file.upper_bounds[MultiFileReader::DELETE_FILE_PATH_FIELD_ID] = Value(LogicalType::BLOB);
-	IcebergDeleteCandidateIndex index(context, std::move(entries), spec);
+	IcebergDeleteCandidateIndex index(std::move(entries), spec);
 	auto data = DeleteEntry(0, Value::DOUBLE(1)).data_file;
 	data.file_path = "original.parquet";
 	REQUIRE(Candidates(index, data, 17) == vector<idx_t> {0, 1, 3, 9, 10, 11, 13, 14, 15, 16, 17, 18});
@@ -805,12 +802,12 @@ TEST_CASE("Iceberg delete candidate buckets preserve paths partitions and conser
 	data.partition_info.clear();
 	REQUIRE(Candidates(index, data, 17) == vector<idx_t> {3, 4, 5, 6, 7, 9, 10, 13, 14, 15, 16, 17, 18});
 
-	IcebergDeleteCandidateIndex global(context, {DeleteEntry(0, Value::INTEGER(1)), DeleteEntry(1, Value::INTEGER(2))},
+	IcebergDeleteCandidateIndex global({DeleteEntry(0, Value::INTEGER(1)), DeleteEntry(1, Value::INTEGER(2))},
 	                                   IcebergPartitionSpec(0));
 	REQUIRE(Candidates(global, data, 18) == vector<idx_t> {0, 1});
 	// A spec consisting entirely of void transforms is also global.
 	spec.fields[0].transform = IcebergTransform("void");
-	IcebergDeleteCandidateIndex void_spec(context, {DeleteEntry(0, Value())}, spec);
+	IcebergDeleteCandidateIndex void_spec({DeleteEntry(0, Value())}, spec);
 	REQUIRE(Candidates(void_spec, data, 18) == vector<idx_t> {0});
 
 	spec = PartitionSpec();
@@ -821,7 +818,7 @@ TEST_CASE("Iceberg delete candidate buckets preserve paths partitions and conser
 	first.data_file.partition_info.push_back({1001, Value("a")});
 	auto second = DeleteEntry(1, Value::DOUBLE(1));
 	second.data_file.partition_info.insert(second.data_file.partition_info.begin(), {1001, Value("b")});
-	IcebergDeleteCandidateIndex composite(context, {first, second}, spec);
+	IcebergDeleteCandidateIndex composite({first, second}, spec);
 	data.partition_info = {{1001, Value("b")}, {1000, Value::DOUBLE(1)}, {9999, Value(42)}};
 	REQUIRE(Candidates(composite, data, 17) == vector<idx_t> {1});
 	data.partition_info[0].value = Value("c");
@@ -830,15 +827,13 @@ TEST_CASE("Iceberg delete candidate buckets preserve paths partitions and conser
 	// Even NULL entries in unsupported logical types must stay conservative.
 	spec = PartitionSpec();
 	auto list = Value::LIST(LogicalType::INTEGER, {Value(1)});
-	IcebergDeleteCandidateIndex unsupported(context, {DeleteEntry(0, Value(list.type())), DeleteEntry(1, list)}, spec);
+	IcebergDeleteCandidateIndex unsupported({DeleteEntry(0, Value(list.type())), DeleteEntry(1, list)}, spec);
 	data.partition_info = {{1000, Value(list.type())}};
 	REQUIRE(Candidates(unsupported, data, 17) == vector<idx_t> {0, 1});
 }
 
 TEST_CASE("Iceberg partition groups retain duplicate entries across growth and concurrent lookups",
           "[iceberg_planning]") {
-	DuckDB database(nullptr);
-	Connection connection(database);
 	auto spec = PartitionSpec();
 	for (uint64_t field_id : {1001, 1002}) {
 		auto field = spec.fields[0];
@@ -862,7 +857,7 @@ TEST_CASE("Iceberg partition groups retain duplicate entries across growth and c
 			entries.push_back(std::move(entry));
 		}
 	}
-	IcebergDeleteCandidateIndex index(*connection.context, std::move(entries), spec);
+	IcebergDeleteCandidateIndex index(std::move(entries), spec);
 	std::promise<void> start;
 	auto ready = start.get_future().share();
 	vector<std::future<bool>> workers;
@@ -886,8 +881,6 @@ TEST_CASE("Iceberg partition groups retain duplicate entries across growth and c
 }
 
 TEST_CASE("Iceberg partition groups preserve typed equality and boundary values", "[iceberg_planning]") {
-	DuckDB database(nullptr);
-	Connection connection(database);
 	vector<vector<Value>> cases {
 	    {Value::BOOLEAN(false), Value::BOOLEAN(true)},
 	    {Value::INTEGER(NumericLimits<int32_t>::Minimum()), Value::INTEGER(NumericLimits<int32_t>::Maximum())},
@@ -923,7 +916,7 @@ TEST_CASE("Iceberg partition groups preserve typed equality and boundary values"
 		}
 		entries.push_back(DeleteEntry(entries.size(), values[0]));
 		entries.back().status = IcebergManifestEntryStatusType::DELETED;
-		IcebergDeleteCandidateIndex index(*connection.context, std::move(entries), PartitionSpec());
+		IcebergDeleteCandidateIndex index(std::move(entries), PartitionSpec());
 		values.push_back(Value(values[0].type()));
 		for (auto &value : values) {
 			auto data = DeleteEntry(0, value).data_file;
@@ -974,8 +967,7 @@ TEST_CASE("Iceberg indexed candidates agree with exhaustive delete applicability
 				entries.push_back(std::move(entry));
 			}
 		}
-		IcebergDeleteCandidateIndex index(*test.connection.context, std::move(entries),
-		                                  metadata.partition_specs.at(delete_spec_id));
+		IcebergDeleteCandidateIndex index(std::move(entries), metadata.partition_specs.at(delete_spec_id));
 		for (auto data_spec_id : {0, 17, 18}) {
 			for (auto &value : values) {
 				auto data_entry = DeleteEntry(0, value);
@@ -1794,7 +1786,7 @@ TEST_CASE("Iceberg frozen partition index survives its creating connection and c
 		    IcebergManifestMetadata(0, 17, 2, IcebergManifestContentType::DELETE),
 		    {DeleteEntry(0, Value(string(100, 'x'))), DeleteEntry(1, Value()),
 		     DeleteEntry(2, Value(string(100, 'x')))});
-		payload = make_shared_ptr<IcebergParsedManifest>(*creator.context, manifest, metadata, 32);
+		payload = make_shared_ptr<IcebergParsedManifest>(manifest, metadata, 32);
 		auto &cache = ObjectCache::GetObjectCache(*creator.context);
 		cache.PutWithTypePrefix<IcebergParsedManifest>("lifetime", payload);
 	}

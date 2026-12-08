@@ -141,7 +141,7 @@ void AvroScan::Complete() {
 	vector<shared_ptr<IcebergParsedManifest>> payloads;
 	for (auto &miss : cache_misses) {
 		auto &manifest = info.manifest_files[miss.first];
-		auto payload = make_shared_ptr<IcebergParsedManifest>(context, manifest, info.metadata, miss.second.size());
+		auto payload = make_shared_ptr<IcebergParsedManifest>(manifest, info.metadata, miss.second.size());
 		payload->Validate(info, manifest);
 		payloads.push_back(std::move(payload));
 	}

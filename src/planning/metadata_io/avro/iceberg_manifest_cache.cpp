@@ -122,8 +122,8 @@ string ManifestCacheKey(const IcebergManifestFileScanInfo &scan, idx_t manifest_
 	return key;
 }
 
-IcebergParsedManifest::IcebergParsedManifest(ClientContext &context, IcebergManifestListEntry &manifest,
-                                             const IcebergTableMetadata &metadata, idx_t key_size)
+IcebergParsedManifest::IcebergParsedManifest(IcebergManifestListEntry &manifest, const IcebergTableMetadata &metadata,
+                                             idx_t key_size)
     : entries(manifest.ShareManifestEntries()), header(manifest.manifest_header),
       estimated_memory(sizeof(*this) + 2 * key_size + 128) {
 	estimated_memory += EstimateManifestEntries(*entries);
@@ -141,7 +141,7 @@ IcebergParsedManifest::IcebergParsedManifest(ClientContext &context, IcebergMani
 			                                    "%d, but no spec with that ID exists in the metadata",
 			                                    manifest.GetFile().manifest_path, spec_id);
 		}
-		delete_index = make_shared_ptr<IcebergDeleteCandidateIndex>(context, entries, *spec);
+		delete_index = make_shared_ptr<IcebergDeleteCandidateIndex>(entries, *spec);
 		estimated_memory += delete_index->EstimatedIndexMemory();
 	}
 }

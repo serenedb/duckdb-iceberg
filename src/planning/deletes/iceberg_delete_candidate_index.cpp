@@ -1,51 +1,36 @@
 #include "planning/deletes/iceberg_delete_candidate_index.hpp"
 
-#include "duckdb/common/numeric_utils.hpp"
-#include "duckdb/execution/aggregate_hashtable.hpp"
+#include "duckdb/common/hive_partitioning.hpp"
+#include "duckdb/common/types/hash.hpp"
 #include "planning/pruning/iceberg_file_pruner.hpp"
 
 namespace duckdb {
 
 struct IcebergDeleteCandidateIndex::PartitionIndex {
-	PartitionIndex(ClientContext &context, const vector<LogicalType> &types, idx_t entry_count)
-	    : table(context, BufferAllocator::Get(context), types, {}, vector<AggregateObject>(),
-	            NextPowerOfTwo(MaxValue<idx_t>(2, MinValue<idx_t>(STANDARD_VECTOR_SIZE, entry_count) * 2))) {
+	static HivePartitionKey MakeKey(vector<Value> values) {
+		HivePartitionKey key;
+		key.hash = 0;
+		for (auto &value : values) {
+			key.hash = CombineHash(key.hash, value.Hash());
+		}
+		key.values = std::move(values);
+		return key;
 	}
 
-	void Add(DataChunk &groups, const vector<idx_t> &entry_indexes) {
-		Vector addresses(LogicalType::POINTER);
-		table.FindOrCreateGroups(groups, addresses);
-		auto rows = addresses.Values<data_ptr_t>();
-		for (idx_t i = 0; i < entry_indexes.size(); i++) {
-			entries_by_group[rows[i].GetValue()].push_back(entry_indexes[i]);
-		}
+	void Add(vector<Value> values, idx_t entry_idx) {
+		entries_by_group[MakeKey(std::move(values))].push_back(entry_idx);
 	}
 
-	optional_ptr<const vector<idx_t>> Lookup(const vector<Value> &key, const vector<LogicalType> &types) const {
-		DataChunk groups;
-		groups.InitializeEmpty(types);
-		for (idx_t i = 0; i < key.size(); i++) {
-			groups.data[i].Reference(key[i], count_t(1));
-		}
-		groups.CheckCardinality(1);
-		// LookupGroups never mutates the table. Every concurrent caller owns its scratch.
-		AggregateHTLookupState state;
-		SelectionVector found(1);
-		if (!table.LookupGroups(groups, state, found)) {
+	optional_ptr<const vector<idx_t>> Lookup(vector<Value> values) const {
+		auto entry = entries_by_group.find(MakeKey(std::move(values)));
+		if (entry == entries_by_group.end()) {
 			return nullptr;
 		}
-		auto address = state.addresses.Values<data_ptr_t>()[0].GetValue();
-		return entries_by_group.at(address);
+		return entry->second;
 	}
 
-	// Group rows stay pinned and stable across table growth. This map associates
-	// their addresses with entry lists; all partition hashing/equality is DuckDB's.
-	// After construction only const LookupGroups and destruction are used. Neither
-	// accesses the native table's construction-time ClientContext reference (there
-	// are no aggregate destructors). Buffers use the database allocator, which
-	// outlives ObjectCache; no connection or credential owner is retained here.
-	GroupedAggregateHashTable table;
-	unordered_map<data_ptr_t, vector<idx_t>> entries_by_group;
+	unordered_map<HivePartitionKey, vector<idx_t>, HivePartitionKey::Hash, HivePartitionKey::Equality>
+	    entries_by_group;
 };
 
 IcebergDeleteCandidateIndex::~IcebergDeleteCandidateIndex() = default;
@@ -63,15 +48,16 @@ idx_t IcebergDeleteCandidateIndex::EstimatedIndexMemory() const {
 		        bucket.second.capacity() * sizeof(idx_t);
 	}
 	if (by_partition) {
-		// The frozen native table's tuples, hash slots and arena are buffer-managed;
-		// include them conservatively in the cache weight as well as the directory.
-		size += sizeof(PartitionIndex) + by_partition->table.GetSizeInBytes();
-		size += by_partition->entries_by_group.bucket_count() * sizeof(void *);
+		size += sizeof(PartitionIndex) + by_partition->entries_by_group.bucket_count() * sizeof(void *);
 		for (auto &bucket : by_partition->entries_by_group) {
-			size += sizeof(bucket) + 3 * sizeof(void *) + bucket.second.capacity() * sizeof(idx_t);
+			size += sizeof(bucket) + 3 * sizeof(void *) + bucket.first.values.capacity() * sizeof(Value) +
+			        bucket.second.capacity() * sizeof(idx_t);
+			for (auto &value : bucket.first.values) {
+				if (!value.IsNull() && value.type().InternalType() == PhysicalType::VARCHAR) {
+					size += 64 + StringValue::Get(value).size();
+				}
+			}
 		}
-		// Native build/probe scratch and row-layout metadata retained by the frozen table.
-		size += STANDARD_VECTOR_SIZE * (128 + 64 * partition_types.size());
 	}
 	return size;
 }
@@ -100,14 +86,12 @@ static bool CanGroupPartitionType(const LogicalType &type) {
 	}
 }
 
-IcebergDeleteCandidateIndex::IcebergDeleteCandidateIndex(ClientContext &context, vector<IcebergManifestEntry> entries_p,
+IcebergDeleteCandidateIndex::IcebergDeleteCandidateIndex(vector<IcebergManifestEntry> entries_p,
                                                          const IcebergPartitionSpec &spec)
-    : IcebergDeleteCandidateIndex(context, make_shared_ptr<const vector<IcebergManifestEntry>>(std::move(entries_p)),
-                                  spec) {
+    : IcebergDeleteCandidateIndex(make_shared_ptr<const vector<IcebergManifestEntry>>(std::move(entries_p)), spec) {
 }
 
-IcebergDeleteCandidateIndex::IcebergDeleteCandidateIndex(ClientContext &context,
-                                                         shared_ptr<const vector<IcebergManifestEntry>> entries_p,
+IcebergDeleteCandidateIndex::IcebergDeleteCandidateIndex(shared_ptr<const vector<IcebergManifestEntry>> entries_p,
                                                          const IcebergPartitionSpec &spec)
     : entries(std::move(entries_p)), spec_id(spec.spec_id) {
 	if (!spec.IsUnpartitioned()) {
@@ -146,33 +130,17 @@ IcebergDeleteCandidateIndex::IcebergDeleteCandidateIndex(ClientContext &context,
 
 	// Fix the type of every column before inserting any keys, including keys
 	// whose first entries were NULL. Unsupported or inconsistent entries stay local.
-	DataChunk groups;
-	vector<idx_t> entry_indexes;
 	for (auto entry_idx : unreferenced) {
 		auto values = IcebergFilePruner::PartitionValueMap((*entries)[entry_idx].data_file);
 		vector<Value> key;
 		if (TryPartitionKey(values, key)) {
 			if (!by_partition) {
-				by_partition = make_uniq<PartitionIndex>(context, partition_types, unreferenced.size());
-				groups.Initialize(context, partition_types);
+				by_partition = make_uniq<PartitionIndex>();
 			}
-			for (idx_t i = 0; i < key.size(); i++) {
-				groups.data[i].Append(key[i]);
-			}
-			entry_indexes.push_back(entry_idx);
-			if (entry_indexes.size() == STANDARD_VECTOR_SIZE) {
-				groups.CheckCardinality(entry_indexes.size());
-				by_partition->Add(groups, entry_indexes);
-				groups.Reset();
-				entry_indexes.clear();
-			}
+			by_partition->Add(std::move(key), entry_idx);
 		} else {
 			fallback.push_back(entry_idx);
 		}
-	}
-	if (!entry_indexes.empty()) {
-		groups.CheckCardinality(entry_indexes.size());
-		by_partition->Add(groups, entry_indexes);
 	}
 }
 
@@ -212,7 +180,7 @@ IcebergDeleteCandidateIndex::Lookup(const string &original_data_path, int32_t da
 		if (!TryPartitionKey(partition_values, key)) {
 			result.push_back(unreferenced);
 		} else {
-			auto partition = by_partition ? by_partition->Lookup(key, partition_types) : nullptr;
+			auto partition = by_partition ? by_partition->Lookup(std::move(key)) : nullptr;
 			if (partition) {
 				result.push_back(*partition);
 			}

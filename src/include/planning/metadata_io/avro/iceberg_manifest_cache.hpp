@@ -11,8 +11,7 @@ class IcebergManifestFileScanInfo;
 //! Immutable file content, independent of manifest-list inheritance and scan state.
 class IcebergParsedManifest : public ObjectCacheEntry {
 public:
-	IcebergParsedManifest(ClientContext &context, IcebergManifestListEntry &manifest,
-	                      const IcebergTableMetadata &metadata, idx_t key_size);
+	IcebergParsedManifest(IcebergManifestListEntry &manifest, const IcebergTableMetadata &metadata, idx_t key_size);
 
 	static string ObjectType() {
 		return "iceberg_parsed_manifest";

@@ -1,0 +1,33 @@
+# name: test/sql/local/iceberg_scans/delete_index_after_reconnect.test
+# description: A cached delete index serves scans after the connection that built it is closed
+# group: [iceberg_scans]
+
+include test/sql/init_requires
+
+statement ok
+SET GLOBAL iceberg_enable_manifest_cache=true;
+
+query IIT
+SELECT part, key, val FROM ICEBERG_SCAN('__WORKING_DIRECTORY__/data/persistent/equality_delete_cross_partition/warehouse/ns/t/metadata/vfinal.metadata.json') ORDER BY part, key;
+----
+0	999	p0-k999
+1	100	p1-k100
+1	888	p1-k888
+
+reconnect
+
+statement ok
+CALL enable_logging('Iceberg', storage='memory');
+
+query IIT
+SELECT part, key, val FROM ICEBERG_SCAN('__WORKING_DIRECTORY__/data/persistent/equality_delete_cross_partition/warehouse/ns/t/metadata/vfinal.metadata.json') ORDER BY part, key;
+----
+0	999	p0-k999
+1	100	p1-k100
+1	888	p1-k888
+
+query I
+SELECT coalesce(sum(try_cast(regexp_extract(message, 'parsed_manifest_hits=(\d+)', 1) AS BIGINT)), 0) > 0
+FROM duckdb_logs() WHERE type = 'Iceberg' AND message LIKE 'Iceberg metadata phase=%';
+----
+true
