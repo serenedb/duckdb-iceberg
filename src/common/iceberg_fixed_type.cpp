@@ -185,10 +185,10 @@ void IcebergFixedType::RejectOutsideIceberg(ClientContext &context, LogicalOpera
 	}
 	case LogicalOperatorType::LOGICAL_ALTER: {
 		auto &alter = op.Cast<LogicalAlter>();
-		auto &alter_info = *alter.info;
-		if (alter_info.type != AlterType::ALTER_TABLE) {
+		if (!alter.info || alter.info->type != AlterType::ALTER_TABLE) {
 			return;
 		}
+		auto &alter_info = *alter.info;
 		auto catalog = Catalog::GetCatalogEntry(context, alter_info.GetQualifiedName().Catalog());
 		if (!catalog || IcebergUtils::IsIcebergCatalog(*catalog)) {
 			return;
